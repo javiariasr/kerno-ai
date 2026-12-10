@@ -1,0 +1,40 @@
+<div{{ attributes }}>
+    <div class="toolbar">
+        <input type="search" data-model="debounce(300)|query" value="{{ query }}"
+               placeholder="Buscar por código o nombre" aria-label="Buscar departamentos">
+        <label class="check">
+            <input type="checkbox" data-model="showInactive" {{ showInactive ? 'checked' }}>
+            Mostrar inactivos
+        </label>
+    </div>
+
+    {% set departments = computed.departments %}
+    {% if departments is empty %}
+        <p class="empty" data-test="empty">No hay departamentos que coincidan.</p>
+    {% else %}
+        <table class="table">
+            <thead>
+                <tr><th>Código</th><th>Nombre</th><th>Usuarios</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for department in departments %}
+                    <tr data-test="department-row"{% if not department.active %} class="is-inactive"{% endif %}>
+                        <td><code>{{ department.code }}</code></td>
+                        <td>{{ department.name }}</td>
+                        <td>{{ department.memberCount }}</td>
+                        <td>{{ department.active ? 'Activo' : 'Inactivo' }}</td>
+                        <td class="actions">
+                            <a href="{{ path('admin_departments_edit', {id: department.id}) }}">Editar</a>
+                            <button type="button" class="button is-small is-secondary"
+                                    data-action="live#action"
+                                    data-live-action-param="toggleActive"
+                                    data-live-id-param="{{ department.id }}">
+                                {{ department.active ? 'Desactivar' : 'Reactivar' }}
+                            </button>
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</div>

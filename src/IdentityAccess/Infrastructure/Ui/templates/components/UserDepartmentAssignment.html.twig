@@ -1,0 +1,33 @@
+<div{{ attributes.defaults({class: 'assignment'}) }}>
+    <fieldset>
+        <legend>Departamentos</legend>
+        {% for department in computed.options %}
+            <label class="check">
+                <input type="checkbox" data-model="selected" value="{{ department.id }}"
+                       {{ this.isSelected(department.id) ? 'checked' }}>
+                {{ department.name }} <code>{{ department.code }}</code>
+                {% if not department.active %}<span class="tag is-muted">inactivo</span>{% endif %}
+            </label>
+        {% else %}
+            <p class="empty">No hay departamentos activos.</p>
+        {% endfor %}
+    </fieldset>
+
+    {% set changes = computed.changes %}
+    <p class="preview" data-test="assignment-preview">
+        {% if changes.added is empty and changes.removed is empty %}
+            <span class="muted">Sin cambios pendientes.</span>
+        {% else %}
+            {% for name in changes.added %}<span class="change is-added">+{{ name }}</span> {% endfor %}
+            {% for name in changes.removed %}<span class="change is-removed">−{{ name }}</span> {% endfor %}
+        {% endif %}
+    </p>
+
+    {% if message %}<p class="alert is-success" data-test="message">{{ message }}</p>{% endif %}
+    {% if error %}<p class="alert is-error" data-test="error">{{ error }}</p>{% endif %}
+
+    <button type="button" class="button" data-action="live#action" data-live-action-param="save"
+            {{ changes.added is empty and changes.removed is empty ? 'disabled' }}>
+        Guardar departamentos
+    </button>
+</div>

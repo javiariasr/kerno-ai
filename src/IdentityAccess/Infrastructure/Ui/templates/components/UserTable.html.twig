@@ -1,0 +1,76 @@
+<div{{ attributes }}>
+    <div class="toolbar">
+        <input type="search" data-model="debounce(300)|query" value="{{ query }}"
+               placeholder="Buscar por nombre o email" aria-label="Buscar usuarios">
+        <select data-model="departmentId" aria-label="Departamento">
+            <option value="">Todos los departamentos</option>
+            {% for department in computed.departments %}
+                <option value="{{ department.id }}" {{ department.id == departmentId ? 'selected' }}>{{ department.name }}</option>
+            {% endfor %}
+        </select>
+        <select data-model="role" aria-label="Rol">
+            <option value="">Todos los roles</option>
+            {% for value, label in this.roleOptions %}
+                <option value="{{ value }}" {{ value == role ? 'selected' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+        <select data-model="status" aria-label="Estado">
+            <option value="">Todos los estados</option>
+            <option value="active" {{ status == 'active' ? 'selected' }}>Activos</option>
+            <option value="inactive" {{ status == 'inactive' ? 'selected' }}>Inactivos</option>
+        </select>
+    </div>
+
+    {% if error %}<p class="alert is-error" data-test="error">{{ error }}</p>{% endif %}
+
+    {% set result = computed.users %}
+    {% if result.items is empty %}
+        <p class="empty" data-test="empty">No hay usuarios que coincidan.</p>
+    {% else %}
+        <table class="table">
+            <thead>
+                <tr><th>Nombre</th><th>Email</th><th>Rol</th><th>Departamentos</th><th>Estado</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for user in result.items %}
+                    <tr data-test="user-row"{% if not user.active %} class="is-inactive"{% endif %}>
+                        <td>{{ user.fullName }}</td>
+                        <td>{{ user.email }}</td>
+                        <td>{{ this.roleLabel(user.role) }}</td>
+                        <td>
+                            {% for department in user.departments %}
+                                <span class="tag" title="{{ department.name }}">{{ department.code }}</span>
+                            {% else %}
+                                <span class="muted">Ninguno</span>
+                            {% endfor %}
+                        </td>
+                        <td>{{ user.active ? 'Activo' : 'Inactivo' }}</td>
+                        <td class="actions">
+                            <a href="{{ path('admin_users_edit', {id: user.id}) }}">Editar</a>
+                            {% if app.user and app.user.id != user.id %}
+                                <button type="button" class="button is-small is-secondary"
+                                        data-action="live#action"
+                                        data-live-action-param="toggleActive"
+                                        data-live-id-param="{{ user.id }}">
+                                    {{ user.active ? 'Desactivar' : 'Reactivar' }}
+                                </button>
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <nav class="pagination" aria-label="Paginación">
+            <span data-test="total">{{ result.total }} usuarios · página {{ result.page }} de {{ result.pageCount }}</span>
+            {% if result.page > 1 %}
+                <button type="button" class="button is-small is-secondary" data-action="live#action"
+                        data-live-action-param="goToPage" data-live-page-param="{{ result.page - 1 }}">Anterior</button>
+            {% endif %}
+            {% if result.page < result.pageCount %}
+                <button type="button" class="button is-small is-secondary" data-action="live#action"
+                        data-live-action-param="goToPage" data-live-page-param="{{ result.page + 1 }}">Siguiente</button>
+            {% endif %}
+        </nav>
+    {% endif %}
+</div>

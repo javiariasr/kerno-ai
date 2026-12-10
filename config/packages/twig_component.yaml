@@ -1,0 +1,6 @@
+# yaml-language-server: $schema=../schema.json
+twig_component:
+    # Obligatoria aunque aún no haya componentes anónimos.
+    anonymous_template_directory: 'components/'
+    defaults:
+        App\IdentityAccess\Infrastructure\Ui\Component\: '@IdentityAccess/components/'

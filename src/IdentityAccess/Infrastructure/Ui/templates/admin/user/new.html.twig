@@ -1,0 +1,20 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block title %}Nuevo usuario · Kerno{% endblock %}
+
+{% block content %}
+<h1>Nuevo usuario</h1>
+
+{{ form_start(form, {attr: {class: 'form', novalidate: 'novalidate', 'data-model': 'on(change)|*'}}) }}
+    {{ component('UserForm', {form: form}) }}
+    {# Fuera del componente: las contraseñas no entran en sus props. #}
+    <fieldset class="fieldset">
+        <legend>Contraseña inicial</legend>
+        {{ form_row(form.plainPassword) }}
+    </fieldset>
+    <div class="form-actions">
+        <button type="submit" class="button">Crear usuario</button>
+        <a href="{{ path('admin_users') }}">Cancelar</a>
+    </div>
+{{ form_end(form, {render_rest: false}) }}
+{% endblock %}

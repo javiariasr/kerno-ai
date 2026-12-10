@@ -1,0 +1,16 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block title %}{{ department.name }} · Kerno{% endblock %}
+
+{% block content %}
+<h1>Editar departamento <code>{{ department.code }}</code></h1>
+<p class="muted">{{ department.memberCount }} usuarios · {{ department.active ? 'Activo' : 'Inactivo' }}</p>
+
+{{ form_start(form, {attr: {class: 'form', novalidate: 'novalidate', 'data-model': 'on(change)|*'}}) }}
+    {{ component('DepartmentForm', {form: form, departmentId: department.id}) }}
+    <div class="form-actions">
+        <button type="submit" class="button">Guardar cambios</button>
+        <a href="{{ path('admin_departments') }}">Cancelar</a>
+    </div>
+{{ form_end(form, {render_rest: false}) }}
+{% endblock %}

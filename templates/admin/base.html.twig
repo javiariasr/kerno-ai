@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Administración · Kerno{% endblock %}
+
+{% block body %}
+<div class="admin">
+    <header class="admin-header">
+        <a class="brand" href="{{ path('admin_dashboard') }}">Kerno · Administración</a>
+        {% set route = app.request.attributes.get('_route', '') %}
+        <nav class="admin-nav" aria-label="Administración">
+            <a href="{{ path('admin_users') }}"{% if route starts with 'admin_users' %} aria-current="page"{% endif %}>Usuarios</a>
+            <a href="{{ path('admin_departments') }}"{% if route starts with 'admin_departments' %} aria-current="page"{% endif %}>Departamentos</a>
+        </nav>
+        <nav class="admin-session" aria-label="Sesión">
+            <a href="{{ path('identity_account') }}">{{ app.user ? app.user.userIdentifier : 'Mi cuenta' }}</a>
+            <a href="{{ logout_path() }}">Cerrar sesión</a>
+        </nav>
+    </header>
+
+    <main class="admin-main">
+        {% for type, messages in app.flashes %}
+            {% for message in messages %}
+                <p class="alert is-{{ type }}" role="status">{{ message }}</p>
+            {% endfor %}
+        {% endfor %}
+
+        {% block content %}{% endblock %}
+    </main>
+</div>
+{% endblock %}

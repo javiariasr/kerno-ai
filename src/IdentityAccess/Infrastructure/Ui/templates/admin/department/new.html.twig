@@ -1,0 +1,15 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block title %}Nuevo departamento · Kerno{% endblock %}
+
+{% block content %}
+<h1>Nuevo departamento</h1>
+
+{{ form_start(form, {attr: {class: 'form', novalidate: 'novalidate', 'data-model': 'on(change)|*'}}) }}
+    {{ component('DepartmentForm', {form: form}) }}
+    <div class="form-actions">
+        <button type="submit" class="button">Crear departamento</button>
+        <a href="{{ path('admin_departments') }}">Cancelar</a>
+    </div>
+{{ form_end(form, {render_rest: false}) }}
+{% endblock %}

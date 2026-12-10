@@ -1,0 +1,35 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block title %}{{ user.fullName }} · Kerno{% endblock %}
+
+{% block content %}
+<h1>{{ user.fullName }}</h1>
+<p class="muted"><span data-test="user-email">{{ user.email }}</span> · {{ user.active ? 'Activo' : 'Inactivo' }}</p>
+
+<div class="panels">
+    <section class="panel">
+        <h2>Perfil</h2>
+        {{ form_start(form, {attr: {class: 'form', novalidate: 'novalidate', 'data-model': 'on(change)|*'}}) }}
+            {{ component('UserForm', {form: form, userId: user.id}) }}
+            <div class="form-actions">
+                <button type="submit" class="button">Guardar perfil</button>
+            </div>
+        {{ form_end(form, {render_rest: false}) }}
+    </section>
+
+    <section class="panel">
+        <h2>Departamentos</h2>
+        {{ component('UserDepartmentAssignment', {user: user}) }}
+    </section>
+
+    <section class="panel">
+        <h2>Restablecer contraseña</h2>
+        {{ form_start(password_form, {action: path('admin_users_password', {id: user.id}), attr: {class: 'form', novalidate: 'novalidate'}}) }}
+            {{ form_rest(password_form) }}
+            <div class="form-actions">
+                <button type="submit" class="button is-secondary">Cambiar contraseña</button>
+            </div>
+        {{ form_end(password_form) }}
+    </section>
+</div>
+{% endblock %}

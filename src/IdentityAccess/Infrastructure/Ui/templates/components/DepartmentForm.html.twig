@@ -1,0 +1,6 @@
+{# El <form> lo abre la página: este componente solo pinta los campos. #}
+<div{{ attributes }}>
+    {{ form_row(form.code) }}
+    {{ form_row(form.name) }}
+    {% if form._token is defined %}{{ form_row(form._token) }}{% endif %}
+</div>
