@@ -1,0 +1,30 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}Mi cuenta · Kerno{% endblock %}
+
+{% block body %}
+<main class="account">
+    <h1>Mi cuenta</h1>
+
+    <dl>
+        <dt>Email</dt>
+        <dd data-test="email">{{ context.email }}</dd>
+        <dt>Rol</dt>
+        <dd data-test="role">{{ context.role }}</dd>
+        <dt>Departamentos autorizados</dt>
+        <dd>
+            {% if context.hasAuthorizedDepartments %}
+                <ul>
+                    {% for id in context.authorizedDepartmentIds %}
+                        <li data-test="department">{{ id }}</li>
+                    {% endfor %}
+                </ul>
+            {% else %}
+                <span data-test="no-departments">Ninguno</span>
+            {% endif %}
+        </dd>
+    </dl>
+
+    <a href="{{ logout_path() }}">Cerrar sesión</a>
+</main>
+{% endblock %}

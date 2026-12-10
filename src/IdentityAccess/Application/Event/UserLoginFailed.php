@@ -16,6 +16,7 @@ final readonly class UserLoginFailed implements Event
         public string $attemptedIdentifier,
         public string $reason,
         public ?string $clientIp,
+        public ?string $userAgent,
         public \DateTimeImmutable $occurredAt,
     ) {
     }

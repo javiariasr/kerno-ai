@@ -1,6 +1,9 @@
 # yaml-language-server: $schema=../schema.json
 twig:
     file_name_pattern: '*.twig'
+    paths:
+        # Plantillas de cada módulo, junto a su capa Infrastructure.
+        '%kernel.project_dir%/src/IdentityAccess/Infrastructure/Ui/templates': IdentityAccess
 
 when@test:
     twig:

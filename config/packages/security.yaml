@@ -4,9 +4,12 @@ security:
     password_hashers:
         Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface: 'auto'
 
-    # https://symfony.com/doc/current/security.html#loading-the-user-the-user-provider
+    # No hay role_hierarchy: SecurityUser::getRoles() devuelve los roles ya
+    # expandidos por Role::grantedRoles(), la única definición de la jerarquía.
+
     providers:
-        users_in_memory: { memory: null }
+        identity_access:
+            id: App\IdentityAccess\Infrastructure\Security\SecurityUserProvider
 
     firewalls:
         dev:
@@ -15,16 +18,45 @@ security:
             security: false
         main:
             lazy: true
-            provider: users_in_memory
+            provider: identity_access
+            user_checker: App\IdentityAccess\Infrastructure\Security\UserChecker
+            # El UserChecker también corre al refrescar la sesión: un usuario
+            # desactivado pierde la sesión en su siguiente petición.
             user_checker_on_refresh: true
 
-            # Activate different ways to authenticate:
-            # https://symfony.com/doc/current/security.html#the-firewall
+            form_login:
+                login_path: identity_login
+                check_path: identity_login
+                default_target_path: identity_account
+                username_parameter: email
+                password_parameter: password
+                enable_csrf: true
 
-            # https://symfony.com/doc/current/security/impersonating_user.html
-            # switch_user: true
+            logout:
+                path: identity_logout
+                target: identity_login
+                enable_csrf: true
+
+            # Por email + IP: 5 intentos fallidos cada 15 minutos.
+            login_throttling:
+                max_attempts: 5
+                interval: '15 minutes'
 
     # Note: Only the *first* matching rule is applied
     access_control:
-        # - { path: ^/admin, roles: ROLE_ADMIN }
-        # - { path: ^/profile, roles: ROLE_USER }
+        - { path: ^/login$, roles: PUBLIC_ACCESS }
+        - { path: ^/health$, roles: PUBLIC_ACCESS }
+        # Incluye /admin/_components, la ruta de los Live Components de
+        # administración: sin esta regla quedarían fuera de la protección.
+        - { path: ^/admin, roles: ROLE_ADMIN }
+        - { path: ^/, roles: ROLE_USER }
+
+when@test:
+    security:
+        password_hashers:
+            # Hash rápido en tests; no afecta a dev ni a prod.
+            Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface:
+                algorithm: auto
+                cost: 4
+                time_cost: 3
+                memory_cost: 10

@@ -16,6 +16,7 @@ final readonly class UserLoggedIn implements Event
     public function __construct(
         public SecurityContext $user,
         public ?string $clientIp,
+        public ?string $userAgent,
         public \DateTimeImmutable $occurredAt,
     ) {
     }
