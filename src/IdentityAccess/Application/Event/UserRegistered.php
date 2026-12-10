@@ -10,10 +10,11 @@ use App\Shared\Application\Bus\Event;
 final readonly class UserRegistered implements Event
 {
     /**
-     * @param list<string> $departmentIds
+     * @param ?SecurityContext $actor        null si el alta la hizo el sistema (kerno:identity:create-admin)
+     * @param list<string>     $departmentIds
      */
     public function __construct(
-        public SecurityContext $actor,
+        public ?SecurityContext $actor,
         public string $userId,
         public string $email,
         public string $fullName,

@@ -61,7 +61,8 @@ final readonly class IdentityAccessAuditor
     #[AsMessageHandler(bus: 'event.bus')]
     public function onUserRegistered(UserRegistered $event): void
     {
-        $this->record($event->occurredAt, self::actor($event->actor), ActionType::UserRegistered, $event->userId, [
+        $actor = null === $event->actor ? Actor::anonymous() : self::actor($event->actor);
+        $this->record($event->occurredAt, $actor, ActionType::UserRegistered, $event->userId, [
             'email' => $event->email,
             'full_name' => $event->fullName,
             'role' => $event->role,

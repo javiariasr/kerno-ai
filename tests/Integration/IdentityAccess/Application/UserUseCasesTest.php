@@ -60,7 +60,7 @@ final class UserUseCasesTest extends ApplicationTestCase
         $event = $this->events->single(UserRegistered::class);
         self::assertSame([self::ANA, 'ana@empresa.es', 'Ana García', 'ROLE_MANAGER'], [$event->userId, $event->email, $event->fullName, $event->role]);
         self::assertSame([self::DIR, self::COM], $event->departmentIds);
-        self::assertSame(self::ADMIN_ID, $event->actor->userId);
+        self::assertSame(self::ADMIN_ID, $event->actor?->userId);
     }
 
     public function testRegisterRejectsDuplicatedEmail(): void
