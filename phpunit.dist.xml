@@ -40,5 +40,9 @@
     </source>
 
     <extensions>
+        <!-- Cada test corre dentro de una transacción que se deshace al
+             terminar: no hace falta limpiar tablas (y audit_logs no lo
+             permitirá). -->
+        <bootstrap class="DAMA\DoctrineTestBundle\PHPUnit\PHPUnitExtension" />
     </extensions>
 </phpunit>

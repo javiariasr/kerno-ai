@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\IdentityAccess\Domain\User\User" table="users">
+        <id name="id" type="user_id"/>
+
+        <field name="email" type="email" length="180" unique="true"/>
+        <field name="fullName" column="full_name" type="string" length="150"/>
+        <field name="role" type="string" length="20" enum-type="App\IdentityAccess\Domain\User\Role"/>
+        <field name="passwordHash" column="password_hash" type="hashed_password" length="255"/>
+        <field name="active" type="boolean"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+
+        <!-- orphan-removal: quitar una pertenencia en el dominio borra su fila. -->
+        <one-to-many field="memberships"
+                     target-entity="App\IdentityAccess\Domain\User\DepartmentMembership"
+                     mapped-by="user"
+                     orphan-removal="true">
+            <cascade>
+                <cascade-persist/>
+            </cascade>
+        </one-to-many>
+    </entity>
+
+</doctrine-mapping>

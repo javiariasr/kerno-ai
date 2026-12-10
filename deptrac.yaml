@@ -13,6 +13,9 @@
 # - Grafo de módulos permitido (el mismo que la versión anterior):
 #     DocumentIngestion, KnowledgeRetrieval, AuditCompliance -> IdentityAccess
 #     ProposalGenerator -> IdentityAccess, KnowledgeRetrieval
+# - Frameworks (AGENTS.md, secciones 3 y 6.3): ningún Domain puede usar
+#   Symfony ni Doctrine. Application solo puede usar el atributo
+#   #[AsMessageHandler]; Infrastructure puede usar ambos.
 deptrac:
   paths:
     - ./src
@@ -102,14 +105,32 @@ deptrac:
         - type: directory
           value: src/Shared/Infrastructure/.*
 
+    # Vendor: clases de frameworks, fuera de src/
+    - name: VendorFramework
+      collectors:
+        - type: bool
+          must:
+            - type: classNameRegex
+              value: '#^(Symfony|Doctrine)\\#'
+          must_not:
+            - type: classNameRegex
+              value: '#^Symfony\\Component\\Messenger\\Attribute\\AsMessageHandler$#'
+    - name: MessengerHandlerAttribute
+      collectors:
+        - type: classNameRegex
+          value: '#^Symfony\\Component\\Messenger\\Attribute\\AsMessageHandler$#'
+
   ruleset:
     # Shared
     SharedDomain: []
     SharedApplication:
       - SharedDomain
+      - MessengerHandlerAttribute
     SharedInfrastructure:
       - SharedDomain
       - SharedApplication
+      - VendorFramework
+      - MessengerHandlerAttribute
 
     # IdentityAccess
     IdentityAccessDomain:
@@ -118,12 +139,15 @@ deptrac:
       - IdentityAccessDomain
       - SharedDomain
       - SharedApplication
+      - MessengerHandlerAttribute
     IdentityAccessInfrastructure:
       - IdentityAccessDomain
       - IdentityAccessApplication
       - SharedDomain
       - SharedApplication
       - SharedInfrastructure
+      - VendorFramework
+      - MessengerHandlerAttribute
 
     # DocumentIngestion (puede usar Application de: IdentityAccess)
     DocumentIngestionDomain:
@@ -133,6 +157,7 @@ deptrac:
       - SharedDomain
       - SharedApplication
       - IdentityAccessApplication
+      - MessengerHandlerAttribute
     DocumentIngestionInfrastructure:
       - DocumentIngestionDomain
       - DocumentIngestionApplication
@@ -140,6 +165,8 @@ deptrac:
       - SharedApplication
       - SharedInfrastructure
       - IdentityAccessApplication
+      - VendorFramework
+      - MessengerHandlerAttribute
 
     # KnowledgeRetrieval (puede usar Application de: IdentityAccess)
     KnowledgeRetrievalDomain:
@@ -149,6 +176,7 @@ deptrac:
       - SharedDomain
       - SharedApplication
       - IdentityAccessApplication
+      - MessengerHandlerAttribute
     KnowledgeRetrievalInfrastructure:
       - KnowledgeRetrievalDomain
       - KnowledgeRetrievalApplication
@@ -156,6 +184,8 @@ deptrac:
       - SharedApplication
       - SharedInfrastructure
       - IdentityAccessApplication
+      - VendorFramework
+      - MessengerHandlerAttribute
 
     # ProposalGenerator (puede usar Application de: IdentityAccess, KnowledgeRetrieval)
     ProposalGeneratorDomain:
@@ -166,6 +196,7 @@ deptrac:
       - SharedApplication
       - IdentityAccessApplication
       - KnowledgeRetrievalApplication
+      - MessengerHandlerAttribute
     ProposalGeneratorInfrastructure:
       - ProposalGeneratorDomain
       - ProposalGeneratorApplication
@@ -174,6 +205,8 @@ deptrac:
       - SharedInfrastructure
       - IdentityAccessApplication
       - KnowledgeRetrievalApplication
+      - VendorFramework
+      - MessengerHandlerAttribute
 
     # AuditCompliance (puede usar Application de: IdentityAccess)
     AuditComplianceDomain:
@@ -183,6 +216,7 @@ deptrac:
       - SharedDomain
       - SharedApplication
       - IdentityAccessApplication
+      - MessengerHandlerAttribute
     AuditComplianceInfrastructure:
       - AuditComplianceDomain
       - AuditComplianceApplication
@@ -190,3 +224,5 @@ deptrac:
       - SharedApplication
       - SharedInfrastructure
       - IdentityAccessApplication
+      - VendorFramework
+      - MessengerHandlerAttribute

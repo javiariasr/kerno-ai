@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\IdentityAccess\Domain\Department\Department" table="departments">
+        <id name="id" type="department_id"/>
+
+        <!-- Sin setter en el dominio: el código no cambia tras la creación. -->
+        <field name="code" type="department_code" length="32" unique="true"/>
+        <field name="name" type="string" length="120"/>
+        <field name="active" type="boolean"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+    </entity>
+
+</doctrine-mapping>

@@ -30,3 +30,7 @@ services:
     # Puertos de Domain/: como esa carpeta está excluida del escaneo, Symfony
     # no crea el alias interfaz → implementación por sí solo.
     App\Shared\Domain\Clock\Clock: '@App\Shared\Infrastructure\Clock\SymfonyClock'
+
+    App\IdentityAccess\Domain\Department\DepartmentRepository: '@App\IdentityAccess\Infrastructure\Persistence\Doctrine\DoctrineDepartmentRepository'
+    App\IdentityAccess\Domain\User\UserRepository: '@App\IdentityAccess\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
+    App\IdentityAccess\Domain\Identity\IdentityProviderInterface: '@App\IdentityAccess\Infrastructure\Identity\LocalIdentityProvider'
