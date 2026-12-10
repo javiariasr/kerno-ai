@@ -36,6 +36,8 @@ services:
     App\IdentityAccess\Domain\Identity\IdentityProviderInterface: '@App\IdentityAccess\Infrastructure\Identity\LocalIdentityProvider'
     App\IdentityAccess\Domain\Security\PasswordHasher: '@App\IdentityAccess\Infrastructure\Security\SymfonyPasswordHasher'
 
+    App\AuditCompliance\Domain\AuditLogRepository: '@App\AuditCompliance\Infrastructure\Persistence\Doctrine\DoctrineAuditLogRepository'
+
 when@test:
     services:
         # Captura los eventos publicados en event.bus para que los tests
@@ -43,4 +45,4 @@ when@test:
         App\Tests\Support\EventRecorder:
             public: true
             tags:
-                - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Application\Bus\Event }
+                - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Application\Bus\Event, priority: -100 }

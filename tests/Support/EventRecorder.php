@@ -11,9 +11,30 @@ final class EventRecorder
     /** @var list<Event> */
     private array $events = [];
 
+    /** @var class-string<Event>|null */
+    private ?string $failOn = null;
+
     public function __invoke(Event $event): void
     {
         $this->events[] = $event;
+
+        if (null !== $this->failOn && $event instanceof $this->failOn) {
+            throw new \RuntimeException(\sprintf('Fallo simulado al publicar %s.', $event::class));
+        }
+    }
+
+    /**
+     * Hace fallar la publicación de ese tipo de evento cuando los demás
+     * suscriptores ya han actuado: Messenger ejecuta antes los handlers de la
+     * clase concreta que los de sus interfaces, y este escucha la interfaz
+     * Event (la prioridad -100 lo deja también tras otros handlers de Event).
+     * Sirve para comprobar que su trabajo se deshace con el comando.
+     *
+     * @param class-string<Event> $class
+     */
+    public function failOn(string $class): void
+    {
+        $this->failOn = $class;
     }
 
     /**

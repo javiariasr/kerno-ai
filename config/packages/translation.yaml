@@ -2,3 +2,8 @@
 translation:
     default_path: '%kernel.project_dir%/translations'
     providers:
+
+# En Symfony 8.2 default_locale es una opción de framework:, no de
+# translation:. Se declara aquí para tener junto lo relativo al idioma.
+framework:
+    default_locale: es
