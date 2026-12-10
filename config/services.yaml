@@ -34,3 +34,13 @@ services:
     App\IdentityAccess\Domain\Department\DepartmentRepository: '@App\IdentityAccess\Infrastructure\Persistence\Doctrine\DoctrineDepartmentRepository'
     App\IdentityAccess\Domain\User\UserRepository: '@App\IdentityAccess\Infrastructure\Persistence\Doctrine\DoctrineUserRepository'
     App\IdentityAccess\Domain\Identity\IdentityProviderInterface: '@App\IdentityAccess\Infrastructure\Identity\LocalIdentityProvider'
+    App\IdentityAccess\Domain\Security\PasswordHasher: '@App\IdentityAccess\Infrastructure\Security\SymfonyPasswordHasher'
+
+when@test:
+    services:
+        # Captura los eventos publicados en event.bus para que los tests
+        # comprueben qué se publicó y con qué datos.
+        App\Tests\Support\EventRecorder:
+            public: true
+            tags:
+                - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Application\Bus\Event }
