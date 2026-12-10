@@ -26,3 +26,7 @@ services:
 
     # add more service definitions when explicit configuration is needed
     # please note that last definitions always *replace* previous ones
+
+    # Puertos de Domain/: como esa carpeta está excluida del escaneo, Symfony
+    # no crea el alias interfaz → implementación por sí solo.
+    App\Shared\Domain\Clock\Clock: '@App\Shared\Infrastructure\Clock\SymfonyClock'

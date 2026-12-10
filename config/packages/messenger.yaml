@@ -1,6 +1,25 @@
 # yaml-language-server: $schema=../schema.json
 messenger:
     failure_transport: failed
+    default_bus: command.bus
+
+    # Las interfaces de src/Shared/Application/Bus son la única puerta de
+    # entrada a estos buses. unwrap_exceptions hace que el llamante reciba la
+    # excepción del handler (p. ej. una excepción de dominio) en lugar de
+    # HandlerFailedException.
+    buses:
+        command.bus:
+            # El comando y los eventos que publica (auditoría incluida) se
+            # confirman o se deshacen juntos.
+            middleware:
+                - doctrine_transaction
+            unwrap_exceptions: true
+        query.bus:
+            unwrap_exceptions: true
+        event.bus:
+            default_middleware:
+                allow_no_handlers: true
+            unwrap_exceptions: true
 
     transports:
         # https://symfony.com/doc/current/messenger.html#transport-configuration
