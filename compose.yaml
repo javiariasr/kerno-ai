@@ -1,0 +1,74 @@
+services:
+  app:
+    image: dunglas/frankenphp:1-php8.4-alpine
+    container_name: kerno-app
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - .:/app
+      - caddy_data:/data
+      - caddy_config:/config
+    environment:
+      SERVER_NAME: ":80"
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://kerno:kerno_secret@db:5432/kerno?serverVersion=17&charset=utf8"
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      DOCLING_BASE_URL: "http://docling:5001"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - kerno-net
+
+  db:
+    image: pgvector/pgvector:pg17
+    container_name: kerno-db
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: kerno
+      POSTGRES_USER: kerno
+      POSTGRES_PASSWORD: kerno_secret
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kerno -d kerno"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - kerno-net
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: kerno-ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    networks:
+      - kerno-net
+
+  docling:
+    image: quay.io/docling-project/docling-serve:latest
+    container_name: kerno-docling
+    restart: unless-stopped
+    ports:
+      - "5001:5001"
+    environment:
+      DOCLING_SERVE_ENABLE_UI: "false"
+    networks:
+      - kerno-net
+
+volumes:
+  caddy_data:
+  caddy_config:
+  pg_data:
+  ollama_data:
+
+networks:
+  kerno-net:
+    driver: bridge

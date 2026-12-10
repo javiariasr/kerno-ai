@@ -1,0 +1,28 @@
+# Ajustes locales sobre compose.yaml (que no se modifica). Docker Compose lee
+# este archivo automáticamente junto a compose.yaml.
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: kerno-app:dev
+    # Con tu usuario, para que var/ y vendor/ no acaben a nombre de root.
+    # Exporta UID y GID si no son 1000 (p. ej. `export UID GID=$(id -g)`).
+    user: "${UID:-1000}:${GID:-1000}"
+    environment:
+      # Modo worker de FrankenPHP (AGENTS.md): la app arranca una vez y atiende
+      # muchas peticiones; Symfony Runtime lo soporta de forma nativa.
+      # En dev, `watch` reinicia el worker al cambiar estos archivos, así que no
+      # hace falta `docker compose restart app` tras editar código. Las plantillas
+      # Twig no se vigilan: en dev Symfony ya las recompila al cambiar.
+      FRANKENPHP_CONFIG: |
+        worker {
+          file ./public/index.php
+          watch ./src/**/*.php
+          watch ./config/**/*.{php,yaml,xml}
+          watch ./.env*
+          watch ./composer.lock
+        }
+      # Datos y configuración de Caddy en rutas con permiso para ese usuario
+      XDG_DATA_HOME: /tmp/caddy/data
+      XDG_CONFIG_HOME: /tmp/caddy/config

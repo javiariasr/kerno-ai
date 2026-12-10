@@ -1,0 +1,192 @@
+# Deptrac: una capa por módulo y rol (cada clase pertenece a una sola capa).
+#
+# Reglas (AGENTS.md, secciones 2 y 3):
+# - Hexagonal dentro de cada módulo: Domain no depende de nada salvo
+#   SharedDomain; Application depende de su Domain; Infrastructure, de su
+#   Application y su Domain.
+# - Entre módulos: solo se permite usar la capa Application de los módulos
+#   autorizados (sus casos de uso, Commands/Queries y DTOs públicos), y solo
+#   desde Application o Infrastructure. Nunca el Domain ni la Infrastructure de
+#   otro módulo.
+# - Shared: cada capa puede usar la Shared del mismo rol o inferior. Shared no
+#   depende de ningún módulo.
+# - Grafo de módulos permitido (el mismo que la versión anterior):
+#     DocumentIngestion, KnowledgeRetrieval, AuditCompliance -> IdentityAccess
+#     ProposalGenerator -> IdentityAccess, KnowledgeRetrieval
+deptrac:
+  paths:
+    - ./src
+
+  layers:
+    # IdentityAccess
+    - name: IdentityAccessDomain
+      collectors:
+        - type: directory
+          value: src/IdentityAccess/Domain/.*
+    - name: IdentityAccessApplication
+      collectors:
+        - type: directory
+          value: src/IdentityAccess/Application/.*
+    - name: IdentityAccessInfrastructure
+      collectors:
+        - type: directory
+          value: src/IdentityAccess/Infrastructure/.*
+
+    # DocumentIngestion
+    - name: DocumentIngestionDomain
+      collectors:
+        - type: directory
+          value: src/DocumentIngestion/Domain/.*
+    - name: DocumentIngestionApplication
+      collectors:
+        - type: directory
+          value: src/DocumentIngestion/Application/.*
+    - name: DocumentIngestionInfrastructure
+      collectors:
+        - type: directory
+          value: src/DocumentIngestion/Infrastructure/.*
+
+    # KnowledgeRetrieval
+    - name: KnowledgeRetrievalDomain
+      collectors:
+        - type: directory
+          value: src/KnowledgeRetrieval/Domain/.*
+    - name: KnowledgeRetrievalApplication
+      collectors:
+        - type: directory
+          value: src/KnowledgeRetrieval/Application/.*
+    - name: KnowledgeRetrievalInfrastructure
+      collectors:
+        - type: directory
+          value: src/KnowledgeRetrieval/Infrastructure/.*
+
+    # ProposalGenerator
+    - name: ProposalGeneratorDomain
+      collectors:
+        - type: directory
+          value: src/ProposalGenerator/Domain/.*
+    - name: ProposalGeneratorApplication
+      collectors:
+        - type: directory
+          value: src/ProposalGenerator/Application/.*
+    - name: ProposalGeneratorInfrastructure
+      collectors:
+        - type: directory
+          value: src/ProposalGenerator/Infrastructure/.*
+
+    # AuditCompliance
+    - name: AuditComplianceDomain
+      collectors:
+        - type: directory
+          value: src/AuditCompliance/Domain/.*
+    - name: AuditComplianceApplication
+      collectors:
+        - type: directory
+          value: src/AuditCompliance/Application/.*
+    - name: AuditComplianceInfrastructure
+      collectors:
+        - type: directory
+          value: src/AuditCompliance/Infrastructure/.*
+
+    # Shared
+    - name: SharedDomain
+      collectors:
+        - type: directory
+          value: src/Shared/Domain/.*
+    - name: SharedApplication
+      collectors:
+        - type: directory
+          value: src/Shared/Application/.*
+    - name: SharedInfrastructure
+      collectors:
+        - type: directory
+          value: src/Shared/Infrastructure/.*
+
+  ruleset:
+    # Shared
+    SharedDomain: []
+    SharedApplication:
+      - SharedDomain
+    SharedInfrastructure:
+      - SharedDomain
+      - SharedApplication
+
+    # IdentityAccess
+    IdentityAccessDomain:
+      - SharedDomain
+    IdentityAccessApplication:
+      - IdentityAccessDomain
+      - SharedDomain
+      - SharedApplication
+    IdentityAccessInfrastructure:
+      - IdentityAccessDomain
+      - IdentityAccessApplication
+      - SharedDomain
+      - SharedApplication
+      - SharedInfrastructure
+
+    # DocumentIngestion (puede usar Application de: IdentityAccess)
+    DocumentIngestionDomain:
+      - SharedDomain
+    DocumentIngestionApplication:
+      - DocumentIngestionDomain
+      - SharedDomain
+      - SharedApplication
+      - IdentityAccessApplication
+    DocumentIngestionInfrastructure:
+      - DocumentIngestionDomain
+      - DocumentIngestionApplication
+      - SharedDomain
+      - SharedApplication
+      - SharedInfrastructure
+      - IdentityAccessApplication
+
+    # KnowledgeRetrieval (puede usar Application de: IdentityAccess)
+    KnowledgeRetrievalDomain:
+      - SharedDomain
+    KnowledgeRetrievalApplication:
+      - KnowledgeRetrievalDomain
+      - SharedDomain
+      - SharedApplication
+      - IdentityAccessApplication
+    KnowledgeRetrievalInfrastructure:
+      - KnowledgeRetrievalDomain
+      - KnowledgeRetrievalApplication
+      - SharedDomain
+      - SharedApplication
+      - SharedInfrastructure
+      - IdentityAccessApplication
+
+    # ProposalGenerator (puede usar Application de: IdentityAccess, KnowledgeRetrieval)
+    ProposalGeneratorDomain:
+      - SharedDomain
+    ProposalGeneratorApplication:
+      - ProposalGeneratorDomain
+      - SharedDomain
+      - SharedApplication
+      - IdentityAccessApplication
+      - KnowledgeRetrievalApplication
+    ProposalGeneratorInfrastructure:
+      - ProposalGeneratorDomain
+      - ProposalGeneratorApplication
+      - SharedDomain
+      - SharedApplication
+      - SharedInfrastructure
+      - IdentityAccessApplication
+      - KnowledgeRetrievalApplication
+
+    # AuditCompliance (puede usar Application de: IdentityAccess)
+    AuditComplianceDomain:
+      - SharedDomain
+    AuditComplianceApplication:
+      - AuditComplianceDomain
+      - SharedDomain
+      - SharedApplication
+      - IdentityAccessApplication
+    AuditComplianceInfrastructure:
+      - AuditComplianceDomain
+      - AuditComplianceApplication
+      - SharedDomain
+      - SharedApplication
+      - SharedInfrastructure
+      - IdentityAccessApplication
