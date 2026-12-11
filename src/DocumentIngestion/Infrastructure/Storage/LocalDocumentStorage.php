@@ -155,9 +155,12 @@ final readonly class LocalDocumentStorage implements DocumentStorage
         $documentDirectory = $departmentDirectory.'/'.$documentId->value;
 
         if ($create) {
-            foreach ([$this->root, $departmentDirectory, $documentDirectory] as $directory) {
-                $this->ensureDirectory($directory);
-            }
+            // La raíz puede no existir en un entorno limpio, ni tampoco sus
+            // padres (var/storage). Los directorios de departamento y de
+            // documento cuelgan siempre de uno ya creado.
+            $this->ensureDirectory($this->root, recursive: true);
+            $this->ensureDirectory($departmentDirectory);
+            $this->ensureDirectory($documentDirectory);
         }
 
         if (file_exists($documentDirectory) || is_link($documentDirectory)) {
@@ -167,12 +170,13 @@ final readonly class LocalDocumentStorage implements DocumentStorage
         return $documentDirectory;
     }
 
-    private function ensureDirectory(string $directory): void
+    private function ensureDirectory(string $directory, bool $recursive = false): void
     {
         if (is_dir($directory)) {
             return;
         }
-        if (!@mkdir($directory, self::DIRECTORY_MODE) && !is_dir($directory)) {
+        // !is_dir(): otro proceso (la web o el worker) pudo crearlo a la vez.
+        if (!@mkdir($directory, self::DIRECTORY_MODE, $recursive) && !is_dir($directory)) {
             throw LocalStorageFailure::io('crear el directorio', $directory);
         }
         // mkdir() aplica la umask del proceso: se fijan los permisos exactos.

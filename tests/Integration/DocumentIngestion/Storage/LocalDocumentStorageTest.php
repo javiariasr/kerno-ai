@@ -57,6 +57,25 @@ final class LocalDocumentStorageTest extends TestCase
         self::assertSame(['original.pdf'], array_values(array_diff((array) scandir(\dirname($path)), ['.', '..'])));
     }
 
+    /**
+     * Entorno limpio: ni la raíz ni sus padres existen todavía (como
+     * var/storage/documents antes de la primera subida).
+     */
+    public function testCreatesTheMissingRootAndItsParents(): void
+    {
+        $storage = new LocalDocumentStorage('var/storage/documents', $this->workDir);
+        $root = $this->workDir.'/var/storage/documents';
+        self::assertDirectoryDoesNotExist($this->workDir.'/var');
+        $key = self::original();
+
+        $storage->store($key, $this->sourceFile('%PDF-1.7 primera subida'));
+
+        self::assertSame('%PDF-1.7 primera subida', file_get_contents($root.'/'.$key->value));
+        self::assertSame(0750, fileperms($root) & 0777);
+        self::assertSame(0750, fileperms($root.'/'.self::DEPARTMENT) & 0777);
+        self::assertTrue($storage->exists($key));
+    }
+
     public function testOpenReadsTheStoredFile(): void
     {
         $key = self::original();
