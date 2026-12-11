@@ -44,6 +44,10 @@ services:
     App\DocumentIngestion\Domain\Extraction\DocumentExtractor: '@App\DocumentIngestion\Infrastructure\Docling\DoclingHttpExtractor'
     App\DocumentIngestion\Domain\Embedding\EmbeddingGenerator: '@App\DocumentIngestion\Infrastructure\Ollama\OllamaEmbeddingGenerator'
     App\DocumentIngestion\Domain\Chunking\TokenCounter: '@App\DocumentIngestion\Infrastructure\Chunking\ApproximateTokenCounter'
+    App\DocumentIngestion\Domain\Source\SourceConnectionRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineSourceConnectionRepository'
+    App\DocumentIngestion\Domain\Source\FolderDepartmentMappingRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineFolderDepartmentMappingRepository'
+    App\DocumentIngestion\Domain\Source\TrackedRemoteFileRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineTrackedRemoteFileRepository'
+    App\DocumentIngestion\Domain\Source\SourceSyncRunRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineSourceSyncRunRepository'
 
 when@test:
     services:

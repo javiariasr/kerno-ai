@@ -35,9 +35,14 @@
             <!-- Destino de la FK compuesta de document_chunks: impide que un
                  fragmento tenga un departamento distinto del de su documento. -->
             <unique-constraint name="uniq_documents_id_department" columns="id,department_id"/>
-            <unique-constraint name="uniq_documents_source_external" columns="source,external_id">
+            <!-- Un archivo remoto, un documento vivo por departamento (D20):
+                 un archivo borrado en origen y restaurado se puede volver a
+                 importar, y una subcarpeta vinculada a otro departamento
+                 tiene su propia copia. Las subidas (external_id NULL) no
+                 entran en la restricción. -->
+            <unique-constraint name="uniq_documents_department_source_external" columns="department_id,source,external_id">
                 <options>
-                    <option name="where">(external_id IS NOT NULL)</option>
+                    <option name="where">((status)::text &lt;&gt; 'deleted'::text)</option>
                 </options>
             </unique-constraint>
         </unique-constraints>

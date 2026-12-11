@@ -10,6 +10,9 @@ interface FolderDepartmentMappingRepository
 {
     /**
      * @throws FolderAlreadyLinked si la carpeta ya está vinculada al mismo departamento
+     *
+     * Tras esa excepción la unidad de trabajo del ORM queda cerrada: el
+     * caso de uso no puede seguir escribiendo en la misma transacción.
      */
     public function save(FolderDepartmentMapping $mapping): void;
 

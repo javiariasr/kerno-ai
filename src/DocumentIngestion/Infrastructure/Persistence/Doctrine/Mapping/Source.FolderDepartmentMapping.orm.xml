@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\DocumentIngestion\Domain\Source\FolderDepartmentMapping" table="folder_department_mappings">
+        <unique-constraints>
+            <!-- Una carpeta solo se vincula una vez a cada departamento (D20). -->
+            <unique-constraint name="uniq_folder_mappings_department_folder" columns="department_id,remote_folder_id"/>
+        </unique-constraints>
+
+        <id name="id" type="folder_mapping_id"/>
+
+        <field name="connectionId" column="connection_id" type="source_connection_id"/>
+        <field name="remoteFolderId" column="remote_folder_id" type="remote_id" length="255"/>
+        <field name="remoteFolderName" column="remote_folder_name" type="string" length="255"/>
+        <field name="remoteDriveId" column="remote_drive_id" type="remote_id" length="255" nullable="true"/>
+        <field name="departmentId" column="department_id" type="owning_department_id"/>
+        <field name="linkedBy" column="linked_by" type="source_user_id"/>
+        <field name="ownerId" column="owner_id" type="source_user_id"/>
+        <field name="status" type="string" length="20" enum-type="App\DocumentIngestion\Domain\Source\MappingStatus"/>
+        <field name="suspensionReason" column="suspension_reason" type="string" length="40" nullable="true" enum-type="App\DocumentIngestion\Domain\Source\SuspensionReason"/>
+        <field name="lastSyncedAt" column="last_synced_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="lastSyncStatus" column="last_sync_status" type="string" length="20" nullable="true" enum-type="App\DocumentIngestion\Domain\Source\SyncRunStatus"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+
+        <field name="version" type="integer" version="true"/>
+    </entity>
+
+</doctrine-mapping>

@@ -15,6 +15,14 @@ doctrine:
             content_hash: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\ContentHashType
             file_name: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\FileNameType
             storage_key: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\StorageKeyType
+            source_connection_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\SourceConnectionIdType
+            folder_mapping_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\FolderMappingIdType
+            tracked_remote_file_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\TrackedRemoteFileIdType
+            sync_run_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\SyncRunIdType
+            source_user_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\SourceUserIdType
+            remote_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\RemoteIdType
+            remote_fingerprint: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\RemoteFingerprintType
+            encrypted_credentials: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\EncryptedCredentialsType
 
         # document_chunks no es una entidad: la escribe DbalChunkIndex y tiene
         # columnas que DBAL no conoce (vector, tsvector). Sin este filtro,

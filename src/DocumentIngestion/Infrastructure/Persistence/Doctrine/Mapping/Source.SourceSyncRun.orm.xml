@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <entity name="App\DocumentIngestion\Domain\Source\SourceSyncRun" table="source_sync_runs">
+        <indexes>
+            <!-- Historial de cada vinculación, del más reciente al más antiguo. -->
+            <index name="idx_source_sync_runs_mapping_queued" columns="mapping_id,queued_at"/>
+        </indexes>
+
+        <unique-constraints>
+            <!-- Una sola ejecución en cola o en curso por vinculación (D24).
+                 El predicado está escrito como lo devuelve pg_get_expr. -->
+            <unique-constraint name="uniq_source_sync_runs_active" columns="mapping_id">
+                <options>
+                    <option name="where">((status)::text = ANY (ARRAY[('queued'::character varying)::text, ('running'::character varying)::text]))</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
+
+        <id name="id" type="sync_run_id"/>
+
+        <field name="mappingId" column="mapping_id" type="folder_mapping_id"/>
+        <field name="trigger" column="trigger_type" type="string" length="20" enum-type="App\DocumentIngestion\Domain\Source\SyncTrigger"/>
+        <field name="requestedBy" column="requested_by" type="source_user_id" nullable="true"/>
+        <field name="status" type="string" length="20" enum-type="App\DocumentIngestion\Domain\Source\SyncRunStatus"/>
+        <field name="queuedAt" column="queued_at" type="datetimetz_immutable"/>
+        <field name="startedAt" column="started_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="finishedAt" column="finished_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="filesSeen" column="files_seen" type="integer"/>
+        <field name="filesNew" column="files_new" type="integer"/>
+        <field name="filesChanged" column="files_changed" type="integer"/>
+        <field name="filesUnchanged" column="files_unchanged" type="integer"/>
+        <field name="filesRemoved" column="files_removed" type="integer"/>
+        <field name="filesSkipped" column="files_skipped" type="integer"/>
+        <field name="filesDuplicate" column="files_duplicate" type="integer"/>
+        <field name="error" type="string" length="1000" nullable="true"/>
+
+        <field name="version" type="integer" version="true"/>
+    </entity>
+
+</doctrine-mapping>
