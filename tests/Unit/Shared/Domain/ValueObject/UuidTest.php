@@ -44,6 +44,7 @@ final class UuidTest extends TestCase
         yield 'variante no RFC' => ['019b0a3c-7d2e-7c41-cf3a-2b6d8e1f4a5c'];
         yield 'caracteres no hexadecimales' => ['019b0a3c-7d2e-7c41-9f3a-2b6d8e1f4a5z'];
         yield 'con espacios' => [' '.self::V7];
+        yield 'con salto de línea final' => [self::V7."\n"];
     }
 
     public function testEqualsComparesValueAndType(): void

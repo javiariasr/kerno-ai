@@ -48,6 +48,7 @@ final class StorageKeyTest extends TestCase
         yield 'mayúsculas' => ['Extraction.json'];
         yield 'oculto' => ['.json'];
         yield 'pisa el original' => ['original.pdf'];
+        yield 'salto de línea final' => ["extraction.json\n"];
     }
 
     #[DataProvider('invalidArtifactNames')]
@@ -70,6 +71,7 @@ final class StorageKeyTest extends TestCase
         yield 'barra invertida' => [self::DEPARTMENT.'\\'.self::DOCUMENT.'\\original.pdf'];
         yield 'nivel de más' => [self::DEPARTMENT.'/'.self::DOCUMENT.'/x/original.pdf'];
         yield 'uuid en mayúsculas' => [strtoupper(self::DEPARTMENT).'/'.self::DOCUMENT.'/original.pdf'];
+        yield 'salto de línea final' => [self::DEPARTMENT.'/'.self::DOCUMENT."/original.pdf\n"];
     }
 
     #[DataProvider('invalidKeys')]

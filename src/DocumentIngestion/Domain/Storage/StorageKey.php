@@ -19,8 +19,8 @@ use App\DocumentIngestion\Domain\Storage\Exception\InvalidStorageKey;
 final readonly class StorageKey implements \Stringable
 {
     private const string UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
-    private const string PATTERN = '#^('.self::UUID.')/('.self::UUID.')/([a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,8})$#';
-    private const string ARTIFACT_NAME = '/^[a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,8}$/';
+    private const string PATTERN = '#^('.self::UUID.')/('.self::UUID.')/([a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,8})$#D';
+    private const string ARTIFACT_NAME = '/^[a-z0-9][a-z0-9_-]{0,63}\.[a-z0-9]{1,8}$/D';
 
     public string $value;
 

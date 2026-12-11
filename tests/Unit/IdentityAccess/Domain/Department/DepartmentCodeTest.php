@@ -49,6 +49,7 @@ final class DepartmentCodeTest extends TestCase
         yield 'espacio' => ['TALLER 2'];
         yield 'acento' => ['DIRECCIÓN'];
         yield 'espacio final' => ['TALLER '];
+        yield 'salto de línea final' => ["TALLER\n"];
     }
 
     public function testEquality(): void

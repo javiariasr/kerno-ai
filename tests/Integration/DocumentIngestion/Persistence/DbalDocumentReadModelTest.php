@@ -96,6 +96,7 @@ final class DbalDocumentReadModelTest extends DocumentPersistenceTestCase
     public function testInvalidDepartmentFilterReturnsNothing(): void
     {
         self::assertSame(0, $this->readModel->list(self::context([self::COMMERCIAL]), new DocumentListCriteria(departmentId: 'comercial'))->total);
+        self::assertSame(0, $this->readModel->list(self::context([self::COMMERCIAL]), new DocumentListCriteria(departmentId: self::COMMERCIAL."\n"))->total);
     }
 
     public function testDeletedDocumentsAreNeverReturned(): void

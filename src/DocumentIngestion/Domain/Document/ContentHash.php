@@ -12,7 +12,7 @@ use App\DocumentIngestion\Domain\Document\Exception\InvalidContentHash;
  */
 final readonly class ContentHash implements \Stringable
 {
-    private const string PATTERN = '/^[0-9a-f]{64}$/';
+    private const string PATTERN = '/^[0-9a-f]{64}$/D';
 
     public string $value;
 

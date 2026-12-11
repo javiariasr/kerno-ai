@@ -52,7 +52,7 @@ final readonly class ReprocessDocumentsCommand
     private const int PAGE_SIZE = DocumentListCriteria::MAX_PER_PAGE;
     // Se comprueba antes de consultar: PostgreSQL rechaza un uuid mal formado
     // con un error de SQL en lugar de no encontrar nada.
-    private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i';
+    private const string UUID = '/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iD';
 
     public function __construct(
         private CommandBus $commands,

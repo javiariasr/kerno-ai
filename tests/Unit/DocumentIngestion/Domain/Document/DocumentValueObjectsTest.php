@@ -37,6 +37,7 @@ final class DocumentValueObjectsTest extends TestCase
         yield 'no hexadecimal' => [str_repeat('g', 64)];
         yield 'md5' => [md5('x')];
         yield 'con espacios' => [' '.hash('sha256', 'x')];
+        yield 'con salto de línea final' => [hash('sha256', 'x')."\n"];
     }
 
     #[DataProvider('invalidHashes')]

@@ -13,6 +13,7 @@ use App\DocumentIngestion\Domain\Source\RemoteFolder;
 use App\DocumentIngestion\Domain\Source\RemoteId;
 use App\DocumentIngestion\Domain\Source\SourceConnection;
 use App\DocumentIngestion\Domain\Source\SourceProvider;
+use App\DocumentIngestion\Infrastructure\GoogleDrive\GoogleDriveDocumentSource;
 
 /**
  * Proveedor remoto en memoria con el contrato del puerto: carpetas, archivos
@@ -144,6 +145,10 @@ final class InMemoryRemoteDocumentSource implements RemoteDocumentSource
         foreach ($this->files as $files) {
             if (isset($files[$file->id->value])) {
                 $content = $files[$file->id->value]['content'];
+                // Como el adaptador real: una exportación de Google se corta a 10 MB.
+                if ($file->isExport()) {
+                    $maxBytes = min($maxBytes, GoogleDriveDocumentSource::EXPORT_MAX_BYTES);
+                }
                 if (\strlen($content) > $maxBytes) {
                     throw $file->isExport() ? RemoteFileTooLarge::export($file->id, 'demasiado grande') : RemoteFileTooLarge::download($file->id, $maxBytes);
                 }

@@ -65,6 +65,13 @@ final class AuditLogTest extends TestCase
         Actor::user('no-es-uuid', 'ana@empresa.es', []);
     }
 
+    public function testRejectsAnActorIdWithATrailingNewline(): void
+    {
+        $this->expectException(InvalidAuditEntry::class);
+
+        Actor::user(self::USER."\n", 'ana@empresa.es', []);
+    }
+
     public function testHasNoMutators(): void
     {
         $public = array_map(

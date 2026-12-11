@@ -13,7 +13,7 @@ use App\Shared\Domain\Exception\InvalidUuid;
  */
 abstract readonly class Uuid implements \Stringable
 {
-    private const string PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/';
+    private const string PATTERN = '/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/D';
 
     public string $value;
 

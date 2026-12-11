@@ -12,7 +12,7 @@ use App\IdentityAccess\Domain\Department\Exception\InvalidDepartmentCode;
  */
 final readonly class DepartmentCode implements \Stringable
 {
-    private const string PATTERN = '/^[A-Z0-9_]{2,32}$/';
+    private const string PATTERN = '/^[A-Z0-9_]{2,32}$/D';
 
     public function __construct(
         public string $value,

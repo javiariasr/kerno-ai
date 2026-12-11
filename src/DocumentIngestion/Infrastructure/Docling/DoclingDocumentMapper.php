@@ -105,7 +105,7 @@ final class DoclingDocumentMapper
      */
     private function resolve(string $ref): array
     {
-        if (1 !== preg_match('~^#/([a-z_]+)/(\d+)$~', $ref, $match)) {
+        if (1 !== preg_match('~^#/([a-z_]+)/(\d+)$~D', $ref, $match)) {
             throw new \UnexpectedValueException(\sprintf('Referencia de Docling no válida: "%s".', $ref));
         }
 
