@@ -85,6 +85,18 @@ final class DocumentValueObjectsTest extends TestCase
         DocumentFormat::fromMimeType($mimeType);
     }
 
+    #[DataProvider('supportedMimeTypes')]
+    public function testTryFromMimeTypeReturnsTheFormat(string $mimeType, DocumentFormat $expected): void
+    {
+        self::assertSame($expected, DocumentFormat::tryFromMimeType($mimeType));
+    }
+
+    #[DataProvider('unsupportedMimeTypes')]
+    public function testTryFromMimeTypeReturnsNullForOtherTypes(string $mimeType): void
+    {
+        self::assertNull(DocumentFormat::tryFromMimeType($mimeType));
+    }
+
     /**
      * @return iterable<string, array{string, string}>
      */

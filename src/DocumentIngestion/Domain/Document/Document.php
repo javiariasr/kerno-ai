@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\DocumentIngestion\Domain\Document;
 
 use App\DocumentIngestion\Domain\Document\Exception\InvalidDocumentSize;
+use App\DocumentIngestion\Domain\Document\Exception\InvalidDocumentSource;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidIndexingResult;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidStatusTransition;
 use App\DocumentIngestion\Domain\Storage\Exception\InvalidStorageKey;
@@ -17,12 +18,15 @@ use App\DocumentIngestion\Domain\Storage\StorageKey;
  *
  * attempts cuenta cada vez que empieza un procesamiento (incluidos los
  * reintentos de Messenger). generation cambia con cada reintento o
- * reprocesado pedido por un usuario; el mensaje de procesamiento la lleva
- * para que el worker descarte los mensajes de una generación anterior.
+ * reprocesado pedido por un usuario, y cuando el archivo cambia de contenido
+ * o de nombre en su origen remoto (replaceContent(), rename()); el mensaje de
+ * procesamiento la lleva para que el worker descarte los mensajes de una
+ * generación anterior.
  */
 final class Document
 {
     public const int MAX_SIZE_BYTES = 50 * 1024 * 1024;
+    public const int EXTERNAL_ID_MAX_LENGTH = 255;
     private const int FAILURE_DETAIL_MAX_LENGTH = 1000;
 
     private DocumentStatus $status;
@@ -30,6 +34,9 @@ final class Document
     private ?string $failureDetail = null;
     private int $attempts = 0;
     private int $generation = 1;
+    private ContentHash $contentHash;
+    private int $sizeBytes;
+    private FileName $fileName;
     private ?int $pageCount = null;
     private int $chunkCount = 0;
     private ?string $embeddingModel = null;
@@ -52,14 +59,17 @@ final class Document
         private readonly OwningDepartmentId $departmentId,
         private readonly DocumentSource $source,
         private readonly ?string $externalId,
-        private readonly FileName $fileName,
+        FileName $fileName,
         private readonly DocumentFormat $format,
-        private readonly int $sizeBytes,
-        private readonly ContentHash $contentHash,
+        int $sizeBytes,
+        ContentHash $contentHash,
         private readonly StorageKey $storageKey,
         private readonly UploaderId $uploadedBy,
         private readonly \DateTimeImmutable $uploadedAt,
     ) {
+        $this->fileName = $fileName;
+        $this->sizeBytes = $sizeBytes;
+        $this->contentHash = $contentHash;
         $this->status = DocumentStatus::Pending;
         $this->updatedAt = $uploadedAt;
     }
@@ -75,17 +85,39 @@ final class Document
         StorageKey $storageKey,
         \DateTimeImmutable $now,
     ): self {
-        if ($sizeBytes <= 0) {
-            throw InvalidDocumentSize::empty();
-        }
-        if ($sizeBytes > self::MAX_SIZE_BYTES) {
-            throw InvalidDocumentSize::tooLarge($sizeBytes, self::MAX_SIZE_BYTES);
-        }
-        if (!$storageKey->belongsTo($departmentId, $id)) {
-            throw InvalidStorageKey::notOwnedBy($storageKey, $departmentId, $id);
-        }
+        self::assertValidContent($sizeBytes);
+        self::assertStorageKey($storageKey, $departmentId, $id);
 
         return new self($id, $departmentId, DocumentSource::Upload, null, $fileName, $format, $sizeBytes, $contentHash, $storageKey, $uploadedBy, $now);
+    }
+
+    /**
+     * Documento importado de un origen remoto. uploadedBy es el propietario
+     * de la vinculación (D13); externalId, el id del archivo en el origen.
+     */
+    public static function import(
+        DocumentId $id,
+        OwningDepartmentId $departmentId,
+        DocumentSource $source,
+        string $externalId,
+        UploaderId $uploadedBy,
+        FileName $fileName,
+        DocumentFormat $format,
+        int $sizeBytes,
+        ContentHash $contentHash,
+        StorageKey $storageKey,
+        \DateTimeImmutable $now,
+    ): self {
+        if (DocumentSource::Upload === $source) {
+            throw InvalidDocumentSource::uploadIsNotAnImport();
+        }
+        if ('' === trim($externalId) || \strlen($externalId) > self::EXTERNAL_ID_MAX_LENGTH) {
+            throw InvalidDocumentSource::invalidExternalId($externalId);
+        }
+        self::assertValidContent($sizeBytes);
+        self::assertStorageKey($storageKey, $departmentId, $id);
+
+        return new self($id, $departmentId, $source, $externalId, $fileName, $format, $sizeBytes, $contentHash, $storageKey, $uploadedBy, $now);
     }
 
     public function startExtraction(\DateTimeImmutable $now): void
@@ -142,6 +174,41 @@ final class Document
         ++$this->generation;
         $this->failureReason = null;
         $this->failureDetail = null;
+    }
+
+    /**
+     * El archivo cambió en su origen (D17): mismo documento con otro
+     * contenido. Quien llama ya ha sustituido el original en el
+     * almacenamiento. El formato no cambia (la ruta del original lo lleva);
+     * si cambia, se borra el documento y se importa otro.
+     *
+     * Admite cualquier estado salvo deleted, también un procesamiento en
+     * curso: la nueva generación deja obsoleto ese procesamiento (sus
+     * mensajes se descartan y su escritura choca con el bloqueo optimista).
+     * Los fragmentos actuales siguen sirviendo hasta que el nuevo
+     * procesamiento los sustituye.
+     */
+    public function replaceContent(ContentHash $contentHash, int $sizeBytes, \DateTimeImmutable $now): void
+    {
+        self::assertValidContent($sizeBytes);
+        $this->restartProcessing($now);
+        $this->contentHash = $contentHash;
+        $this->sizeBytes = $sizeBytes;
+    }
+
+    /**
+     * El archivo cambió de nombre en su origen (D18). El nombre forma parte
+     * del texto de cada fragmento y de las citas, así que se vuelve a
+     * procesar. Sin cambio de nombre no hace nada.
+     */
+    public function rename(FileName $fileName, \DateTimeImmutable $now): void
+    {
+        if ($fileName->value === $this->fileName->value) {
+            return;
+        }
+
+        $this->restartProcessing($now);
+        $this->fileName = $fileName;
     }
 
     /**
@@ -282,6 +349,36 @@ final class Document
     public function updatedAt(): \DateTimeImmutable
     {
         return $this->updatedAt;
+    }
+
+    private function restartProcessing(\DateTimeImmutable $now): void
+    {
+        if (DocumentStatus::Deleted === $this->status) {
+            throw InvalidStatusTransition::of($this->id, $this->status, DocumentStatus::Pending);
+        }
+
+        $this->status = DocumentStatus::Pending;
+        ++$this->generation;
+        $this->failureReason = null;
+        $this->failureDetail = null;
+        $this->updatedAt = $now;
+    }
+
+    private static function assertValidContent(int $sizeBytes): void
+    {
+        if ($sizeBytes <= 0) {
+            throw InvalidDocumentSize::empty();
+        }
+        if ($sizeBytes > self::MAX_SIZE_BYTES) {
+            throw InvalidDocumentSize::tooLarge($sizeBytes, self::MAX_SIZE_BYTES);
+        }
+    }
+
+    private static function assertStorageKey(StorageKey $storageKey, OwningDepartmentId $departmentId, DocumentId $id): void
+    {
+        if (!$storageKey->belongsTo($departmentId, $id)) {
+            throw InvalidStorageKey::notOwnedBy($storageKey, $departmentId, $id);
+        }
     }
 
     private function transitionTo(DocumentStatus $target, \DateTimeImmutable $now): void

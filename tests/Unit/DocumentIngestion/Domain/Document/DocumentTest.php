@@ -11,6 +11,7 @@ use App\DocumentIngestion\Domain\Document\DocumentId;
 use App\DocumentIngestion\Domain\Document\DocumentSource;
 use App\DocumentIngestion\Domain\Document\DocumentStatus;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidDocumentSize;
+use App\DocumentIngestion\Domain\Document\Exception\InvalidDocumentSource;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidIndexingResult;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidStatusTransition;
 use App\DocumentIngestion\Domain\Document\FailureReason;
@@ -314,6 +315,203 @@ final class DocumentTest extends TestCase
             10,
             new ContentHash(self::HASH),
             StorageKey::forOriginal(new OwningDepartmentId(self::OTHER_DEPARTMENT), new DocumentId(self::DOCUMENT), DocumentFormat::Pdf),
+            self::at('10:00'),
+        );
+    }
+
+    public function testImportKeepsTheSourceAndExternalId(): void
+    {
+        $document = self::imported();
+
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertSame(DocumentSource::GoogleDrive, $document->source());
+        self::assertSame('1AbCdEfGhIjKlMnOp', $document->externalId());
+        self::assertSame(self::UPLOADER, $document->uploadedBy()->value);
+        self::assertSame(1, $document->generation());
+    }
+
+    public function testImportRejectsTheUploadSource(): void
+    {
+        $this->expectException(InvalidDocumentSource::class);
+        self::imported(source: DocumentSource::Upload);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidExternalIds(): iterable
+    {
+        yield 'vacío' => [''];
+        yield 'solo espacios' => ['   '];
+        yield 'demasiado largo' => [str_repeat('a', 256)];
+    }
+
+    #[DataProvider('invalidExternalIds')]
+    public function testImportRequiresAValidExternalId(string $externalId): void
+    {
+        $this->expectException(InvalidDocumentSource::class);
+        self::imported(externalId: $externalId);
+    }
+
+    public function testImportValidatesSizeAndStorageKey(): void
+    {
+        try {
+            self::imported(sizeBytes: 0);
+            self::fail('Se esperaba InvalidDocumentSize.');
+        } catch (InvalidDocumentSize) {
+        }
+
+        $this->expectException(InvalidStorageKey::class);
+        $id = new DocumentId(self::DOCUMENT);
+        Document::import(
+            $id,
+            new OwningDepartmentId(self::DEPARTMENT),
+            DocumentSource::GoogleDrive,
+            'remote',
+            new UploaderId(self::UPLOADER),
+            new FileName('a.pdf'),
+            DocumentFormat::Pdf,
+            10,
+            new ContentHash(self::HASH),
+            StorageKey::forOriginal(new OwningDepartmentId(self::OTHER_DEPARTMENT), $id, DocumentFormat::Pdf),
+            self::at('10:00'),
+        );
+    }
+
+    public function testReplaceContentOfAnIndexedDocumentStartsANewGenerationKeepingItsChunks(): void
+    {
+        $document = self::indexed();
+        $newHash = hash('sha256', 'tarifas actualizadas');
+
+        $document->replaceContent(new ContentHash($newHash), 2048, self::at('11:00'));
+
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertSame(2, $document->generation());
+        self::assertSame($newHash, $document->contentHash()->value);
+        self::assertSame(2048, $document->sizeBytes());
+        self::assertSame(34, $document->chunkCount(), 'los fragmentos anteriores siguen sirviendo');
+        self::assertEquals(self::at('10:03'), $document->lastIndexedAt());
+        self::assertEquals(self::at('11:00'), $document->updatedAt());
+        self::assertSame(self::DEPARTMENT.'/'.self::DOCUMENT.'/original.pdf', $document->storageKey()->value);
+    }
+
+    public function testReplaceContentClearsAPreviousFailure(): void
+    {
+        $document = self::uploaded();
+        $document->startExtraction(self::at('10:01'));
+        $document->fail(FailureReason::ExtractionFailed, 'dañado', self::at('10:02'));
+
+        $document->replaceContent(new ContentHash(hash('sha256', 'reparado')), 10, self::at('11:00'));
+
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertNull($document->failureReason());
+        self::assertNull($document->failureDetail());
+        self::assertSame(1, $document->attempts());
+    }
+
+    /**
+     * Un cambio en el origen mientras el worker procesa la versión anterior:
+     * la nueva generación deja obsoleto ese procesamiento.
+     */
+    public function testReplaceContentWhileProcessingStartsANewGeneration(): void
+    {
+        $document = self::uploaded();
+        $document->startExtraction(self::at('10:01'));
+        $document->startEmbedding(3, self::at('10:02'));
+
+        $document->replaceContent(new ContentHash(hash('sha256', 'nuevo')), 10, self::at('10:03'));
+
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertTrue($document->isGeneration(2));
+        self::assertFalse($document->isGeneration(1));
+
+        $document->startExtraction(self::at('10:04'));
+        self::assertSame(2, $document->attempts());
+    }
+
+    public function testReplaceContentOfAPendingDocumentAlsoStartsANewGeneration(): void
+    {
+        $document = self::uploaded();
+        $document->replaceContent(new ContentHash(hash('sha256', 'nuevo')), 10, self::at('10:01'));
+
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertSame(2, $document->generation());
+    }
+
+    public function testReplaceContentValidatesTheSize(): void
+    {
+        $document = self::indexed();
+
+        try {
+            $document->replaceContent(new ContentHash(self::HASH), Document::MAX_SIZE_BYTES + 1, self::at('11:00'));
+            self::fail('Se esperaba InvalidDocumentSize.');
+        } catch (InvalidDocumentSize) {
+        }
+
+        self::assertSame(DocumentStatus::Indexed, $document->status());
+        self::assertSame(1, $document->generation());
+    }
+
+    public function testRenameStartsANewGenerationBecauseTheNameIsPartOfTheChunks(): void
+    {
+        $document = self::indexed();
+
+        $document->rename(new FileName('Tarifas 2027 v2.pdf'), self::at('11:00'));
+
+        self::assertSame('Tarifas 2027 v2.pdf', $document->fileName()->value);
+        self::assertSame(DocumentStatus::Pending, $document->status());
+        self::assertSame(2, $document->generation());
+        self::assertEquals(self::at('11:00'), $document->updatedAt());
+    }
+
+    public function testRenameToTheSameNameDoesNothing(): void
+    {
+        $document = self::indexed();
+
+        $document->rename(new FileName('Tarifas 2027.pdf'), self::at('11:00'));
+
+        self::assertSame(DocumentStatus::Indexed, $document->status());
+        self::assertSame(1, $document->generation());
+        self::assertEquals(self::at('10:03'), $document->updatedAt());
+    }
+
+    public function testDeletedDocumentCannotBeReplacedOrRenamed(): void
+    {
+        $actions = [
+            static fn (Document $d) => $d->replaceContent(new ContentHash(hash('sha256', 'x')), 10, self::at('12:00')),
+            static fn (Document $d) => $d->rename(new FileName('Otro.pdf'), self::at('12:00')),
+        ];
+
+        foreach ($actions as $action) {
+            $document = self::indexed();
+            $document->delete(self::at('11:00'));
+            try {
+                $action($document);
+                self::fail('Se esperaba InvalidStatusTransition.');
+            } catch (InvalidStatusTransition $e) {
+                self::assertSame(DocumentStatus::Deleted, $e->from);
+                self::assertSame(DocumentStatus::Pending, $e->to);
+            }
+            self::assertSame(1, $document->generation());
+        }
+    }
+
+    private static function imported(DocumentSource $source = DocumentSource::GoogleDrive, string $externalId = '1AbCdEfGhIjKlMnOp', int $sizeBytes = 1024): Document
+    {
+        $id = new DocumentId(self::DOCUMENT);
+        $department = new OwningDepartmentId(self::DEPARTMENT);
+
+        return Document::import(
+            $id,
+            $department,
+            $source,
+            $externalId,
+            new UploaderId(self::UPLOADER),
+            new FileName('Tarifas 2027.xlsx'),
+            DocumentFormat::Xlsx,
+            $sizeBytes,
+            new ContentHash(self::HASH),
+            StorageKey::forOriginal($department, $id, DocumentFormat::Xlsx),
             self::at('10:00'),
         );
     }

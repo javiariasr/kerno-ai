@@ -19,6 +19,11 @@ enum DocumentFormat: string
 
     public static function fromMimeType(string $mimeType): self
     {
+        return self::tryFromMimeType($mimeType) ?? throw UnsupportedDocumentFormat::fromMimeType($mimeType);
+    }
+
+    public static function tryFromMimeType(string $mimeType): ?self
+    {
         // finfo puede añadir parámetros: "application/pdf; charset=binary".
         $normalized = strtolower(trim(explode(';', $mimeType, 2)[0]));
 
@@ -28,7 +33,7 @@ enum DocumentFormat: string
             }
         }
 
-        throw UnsupportedDocumentFormat::fromMimeType($mimeType);
+        return null;
     }
 
     public function mimeType(): string
