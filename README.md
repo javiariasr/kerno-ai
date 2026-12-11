@@ -7,7 +7,7 @@ Dos principios guían el diseño:
 - **Todo se ejecuta en local.** Los modelos de lenguaje (Ollama) y la extracción de documentos (Docling) corren en contenedores propios. Ningún documento sale de la empresa.
 - **Cada empleado solo ve lo de sus departamentos.** Un comercial no puede obtener, ni siquiera a través de la IA, información de un departamento al que no pertenece. Esta regla se aplica en la base de datos, no en la interfaz.
 
-El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0, 1 y 2A.
+El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0, 1, 2A y 2B.
 
 ## Índice
 
@@ -17,6 +17,8 @@ El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este docu
 - [Hito 0: cimientos y guardarraíles](#hito-0-cimientos-y-guardarraíles)
 - [Hito 1: identidad, departamentos y auditoría](#hito-1-identidad-departamentos-y-auditoría)
 - [Hito 2A: ingesta documental, extracción y chunking semántico](#hito-2a-ingesta-documental-extracción-y-chunking-semántico)
+- [Integración con Google Drive](#integración-con-google-drive)
+- [Hito 2B: sincronización de carpetas de Google Drive](#hito-2b-sincronización-de-carpetas-de-google-drive)
 - [Calidad y tests](#calidad-y-tests)
 - [Hoja de ruta](#hoja-de-ruta)
 
@@ -45,7 +47,7 @@ La aplicación es un solo despliegue, pero el código está dividido en **módul
 |---|---|---|
 | `src/IdentityAccess` | Usuarios, roles, departamentos y contexto de seguridad | Hito 1 |
 | `src/AuditCompliance` | Registro inmutable de acciones | Hito 1 |
-| `src/DocumentIngestion` | Lectura de fuentes (Drive, SharePoint, SMB), extracción y troceado | Hito 2A (subida manual); fuentes externas en el 2B |
+| `src/DocumentIngestion` | Lectura de fuentes (Drive, SharePoint, SMB), extracción y troceado | Hito 2A (subida manual) y 2B (Google Drive) |
 | `src/KnowledgeRetrieval` | Búsqueda híbrida vectorial y de texto, RAG y chat | Hito 3 |
 | `src/ProposalGenerator` | Presupuestos y propuestas | Hito 4 |
 | `src/Shared` | Solo primitivas genéricas: identificadores, reloj, interfaces de los buses, health checks | Transversal |
@@ -113,14 +115,15 @@ Las reglas anteriores no dependen de la disciplina de quien escribe el código:
 Requisitos: Docker con Docker Compose. PHP no hace falta en el equipo: todos los comandos se ejecutan dentro del contenedor `app`.
 
 ```bash
-# 1. Levantar los servicios (app, worker, db, ollama, docling)
+# 1. Levantar los servicios (app, worker, scheduler, db, ollama, docling)
 docker compose up -d --build
 
 # 2. Instalar dependencias
 docker compose exec app composer install
 
-# 3. Secreto local: .env solo trae un valor de relleno
+# 3. Secretos locales: .env solo trae valores de relleno
 echo "APP_SECRET=$(openssl rand -hex 16)" > .env.local
+echo "INTEGRATION_ENCRYPTION_KEY=$(docker compose exec -T app php -r 'echo base64_encode(sodium_crypto_secretbox_keygen());')" >> .env.local
 
 # 4. Crear el esquema de la base de datos
 docker compose exec app php bin/console doctrine:migrations:migrate --no-interaction
@@ -138,13 +141,20 @@ Después:
 - `http://localhost:8080/admin`: administración de usuarios y departamentos (solo `ROLE_ADMIN`).
 - `http://localhost:8080/cuenta`: contexto de seguridad del usuario conectado.
 - `http://localhost:8080/documents`: documentos de los departamentos del usuario.
-- `http://localhost:8080/health`: estado de PostgreSQL, Ollama y Docling en JSON.
+- `http://localhost:8080/documents/sources`: carpetas de Google Drive vinculadas a los departamentos del responsable (`ROLE_MANAGER`).
+- `http://localhost:8080/admin/integrations/google-drive`: cuenta de servicio de Google (solo `ROLE_ADMIN`).
+- `http://localhost:8080/health`: estado de PostgreSQL, Ollama, Docling y el scheduler en JSON.
 
-En desarrollo, el worker de FrankenPHP se reinicia solo al cambiar `src/`, `config/`, `.env*` o `composer.lock` (ver [compose.override.yaml](compose.override.yaml)). El contenedor `worker`, que procesa los documentos, no recarga el código: tras cambiar `src/` o `config/` hay que ejecutar `docker compose restart worker`.
+En desarrollo, el worker de FrankenPHP se reinicia solo al cambiar `src/`, `config/`, `.env*` o `composer.lock` (ver [compose.override.yaml](compose.override.yaml)). Los contenedores `worker` (procesa los documentos) y `scheduler` (sincroniza Google Drive) no recargan el código: tras cambiar `src/` o `config/` hay que ejecutar `docker compose restart worker scheduler`.
 
 ### Variables de entorno
 
 `.env` está versionado y solo contiene valores por defecto no sensibles. Los secretos van en `.env.local`, que no se versiona. `APP_SECRET` no se define en `.env.dev`, porque Symfony carga ese archivo después de `.env.local` y taparía el valor real.
+
+| Variable | Valor por defecto | Para qué |
+|---|---|---|
+| `INTEGRATION_ENCRYPTION_KEY` | vacía | Clave (32 bytes en base64) con la que se cifran las credenciales de Google. Secreto: `.env.local` en desarrollo, vault en producción |
+| `DRIVE_SYNC_INTERVAL` | `900` | Segundos entre dos sincronizaciones programadas. Mínimo 60 |
 
 ## Hito 0: cimientos y guardarraíles
 
@@ -250,7 +260,7 @@ Modelo en PHP puro, con tests unitarios:
 
 ## Hito 2A: ingesta documental, extracción y chunking semántico
 
-Objetivo: que un responsable suba documentos de su departamento y queden extraídos, troceados por su estructura e indexados con vectores y texto, listos para la búsqueda del Hito 3. Especificación: [docs/hitos/hito_2_pipeline_de_ingesta_documental.md](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). El Hito 2 se divide en dos partes: el 2A usa la subida manual como única fuente, y el 2B añadirá los conectores de Google Drive y SharePoint.
+Objetivo: que un responsable suba documentos de su departamento y queden extraídos, troceados por su estructura e indexados con vectores y texto, listos para la búsqueda del Hito 3. Especificación: [docs/hitos/hito_2_pipeline_de_ingesta_documental.md](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). El Hito 2 se divide en dos partes: el 2A usa la subida manual como única fuente, y el 2B añade la sincronización de carpetas de Google Drive.
 
 Se desarrolló en ocho pasos, más uno previo que fijó las versiones de los servicios y grabó respuestas reales de Docling como fixtures (`tests/Fixtures/Docling`). Cada paso tiene su commit y PHPStan, Deptrac y los tests en verde.
 
@@ -347,13 +357,141 @@ Se desarrolló en ocho pasos, más uno previo que fijó las versiones de los ser
   - Aislamiento frente a un empleado y a un administrador de otro departamento.
   - Las cinco acciones en `audit_logs`.
 
+## Integración con Google Drive
+
+Kerno lee carpetas de Google Drive con una **cuenta de servicio**: una identidad de Google propia de la aplicación, con un email del tipo `nombre@proyecto.iam.gserviceaccount.com`. La cuenta solo ve lo que se comparta con ese email y solo necesita permiso de lectura. No hay inicio de sesión de usuarios con Google.
+
+### 1. Crear la cuenta de servicio en Google Cloud
+
+1. En [console.cloud.google.com](https://console.cloud.google.com), crea un proyecto (por ejemplo `kerno-drive`) o elige uno existente.
+2. En **APIs y servicios → Biblioteca**, busca **Google Drive API** y pulsa **Habilitar**.
+3. En **IAM y administración → Cuentas de servicio**, pulsa **Crear cuenta de servicio**. Basta con un nombre (por ejemplo `kerno-sync`): no le asignes roles del proyecto, no los necesita.
+4. Abre la cuenta creada, pestaña **Claves → Agregar clave → Crear clave nueva → JSON**. Se descarga un archivo `.json`.
+
+Ese archivo es una credencial: guárdalo como una contraseña y bórralo del equipo cuando lo hayas subido a Kerno. Si la organización bloquea la creación de claves (política `iam.disableServiceAccountKeyCreation`), un administrador de Google Workspace tiene que permitirla para este proyecto.
+
+### 2. Configurar la clave de cifrado
+
+Kerno guarda el JSON cifrado (sodium `secretbox`) con `INTEGRATION_ENCRYPTION_KEY`. Sin esa clave, el alta de la conexión falla.
+
+```bash
+# Desarrollo: en .env.local
+echo "INTEGRATION_ENCRYPTION_KEY=$(docker compose exec -T app php -r 'echo base64_encode(sodium_crypto_secretbox_keygen());')" >> .env.local
+
+# Producción: en el vault de Symfony (pide el valor sin mostrarlo)
+docker compose exec app php bin/console secrets:set INTEGRATION_ENCRYPTION_KEY --env=prod
+```
+
+Si se pierde o se cambia la clave, las credenciales guardadas dejan de poder leerse y hay que volver a subir el JSON.
+
+### 3. Subir el JSON en Kerno
+
+Como administrador, en **Administración → Google Drive** (`/admin/integrations/google-drive`), sube el archivo o pega su contenido y pulsa **Guardar y comprobar**. Kerno:
+
+- valida que sea una clave de cuenta de servicio (tipo, email, clave RSA de al menos 2048 bits, `token_uri` de Google);
+- la cifra en el mismo momento y borra el texto de la memoria; el JSON en claro no se guarda, no pasa por los buses de mensajes y no llega a los logs ni al profiler;
+- pide un token a Google para comprobar que funciona.
+
+La página muestra después el **email de la cuenta de servicio**, con un botón para copiarlo, su estado (activa o con credenciales no válidas), la última verificación y el botón **Probar conexión**.
+
+### 4. Compartir las carpetas con la cuenta de servicio
+
+En Google Drive, comparte cada carpeta que se quiera importar con el email de la cuenta de servicio, con permiso de **Lector**:
+
+- **Mi unidad**: botón derecho sobre la carpeta → **Compartir** → pega el email → rol **Lector**. Desmarca **Notificar** (la cuenta no tiene buzón).
+- **Unidades compartidas**: comparte la carpeta del mismo modo o añade el email como miembro de la unidad con rol **Lector**. Si la unidad no admite miembros externos al dominio, un administrador de Workspace tiene que permitirlo para esa unidad.
+
+Basta con compartir la carpeta superior: las subcarpetas se leen con ella.
+
+### 5. Vincular la carpeta a un departamento
+
+Como responsable (`ROLE_MANAGER`) del departamento, en **Carpetas vinculadas** (`/documents/sources`) pega la URL de la carpeta tal como aparece en el navegador (`https://drive.google.com/drive/folders/…`, también con `/u/0/`) o solo su ID, y pulsa **Vincular**. Kerno muestra el nombre real de la carpeta, indica si es de una unidad compartida y pone en cola la primera sincronización. Si la cuenta de servicio no tiene acceso, el mensaje indica con qué email hay que compartirla.
+
+Qué se importa:
+
+- PDF, Word (DOCX), Excel (XLSX) y PowerPoint (PPTX) de hasta 50 MB, en cualquier subcarpeta.
+- Documentos, Hojas de cálculo y Presentaciones de Google, exportados a DOCX, XLSX y PPTX si la exportación ocupa 10 MB o menos.
+- Se omiten, con su motivo visible en el panel de incidencias, los demás formatos, los archivos más grandes y los accesos directos (no se sigue su destino). Un archivo con el mismo contenido que otro documento del departamento queda como duplicado y se importa si el original desaparece.
+
+Cada vinculación pertenece al responsable que la creó, y las sincronizaciones se hacen en su nombre. Si deja de poder gestionar el departamento, la vinculación se suspende hasta que otro responsable pulse **Asumir vinculación**. **Pausar** detiene las sincronizaciones y conserva los documentos. **Desvincular** borra los documentos importados de esa carpeta y sus fragmentos (los archivos de Drive no se tocan). Los documentos de Drive no se borran desde `/documents`: se gestionan en su carpeta.
+
+### 6. Sincronización programada y comando
+
+El servicio `scheduler` de [compose.override.yaml](compose.override.yaml) (`messenger:consume scheduler_document_sync async_source_sync async_source_import`) lanza cada `DRIVE_SYNC_INTERVAL` segundos (15 minutos por defecto) una sincronización de cada vinculación activa que no se haya sincronizado en la última mitad del intervalo. Cada sincronización:
+
+1. lista la carpeta completa (si el listado se corta a mitad, la ejecución falla y no se borra nada);
+2. pone en cola una importación por archivo nuevo o cambiado (cola `async_source_import`, con 5 reintentos de 30 segundos a 1 hora);
+3. borra los documentos de archivos eliminados o sacados de la carpeta;
+4. deja los documentos importados en `async_ingestion`, donde el `worker` los extrae, trocea e indexa.
+
+Un archivo modificado en Drive conserva su documento y pasa a una nueva generación; sus fragmentos anteriores siguen respondiendo hasta que el procesamiento los sustituye. Uno renombrado se reprocesa con el nombre nuevo.
+
+Cada tick deja un latido en la base de datos. `/health` marca el scheduler como `degraded` (HTTP 200) si no hay latido en tres intervalos; justo después de arrancar, también hasta el primer tick.
+
+```bash
+# Estado: último latido, conexiones y última ejecución de cada vinculación
+docker compose exec app php bin/console kerno:documents:sync --status
+
+# Poner en cola las vinculaciones activas vencidas (lo mismo que hace el scheduler)
+docker compose exec app php bin/console kerno:documents:sync --all
+
+# Una vinculación concreta, aunque no esté vencida
+docker compose exec app php bin/console kerno:documents:sync --binding=<id>
+
+# En el mismo proceso, sin pasar por las colas (para depurar)
+docker compose exec app php bin/console kerno:documents:sync --binding=<id> --now
+```
+
+El comando actúa siempre en nombre del propietario de cada vinculación y queda registrado con `trigger=cli`.
+
+### Prueba contra Google real
+
+Los tests normales no contactan con Google. Para probar la cuenta y una carpeta reales, copia la clave dentro del proyecto (por ejemplo en `var/`, que no se versiona) y ejecuta:
+
+```bash
+docker compose exec \
+    -e GOOGLE_DRIVE_TEST_KEY_FILE=/app/var/clave-drive.json \
+    -e GOOGLE_DRIVE_TEST_FOLDER_ID=<id de la carpeta> \
+    app bin/phpunit --group external --filter GoogleDrive
+```
+
+### Problemas frecuentes
+
+| Síntoma | Causa probable |
+|---|---|
+| «La clave no es válida» al subir el JSON | No es una clave de cuenta de servicio (por ejemplo, un `client_secret` de OAuth) o el archivo está incompleto |
+| «Google no aceptó la cuenta de servicio» | Drive API no está habilitada en el proyecto, la clave se revocó o el reloj del servidor va desfasado |
+| «La cuenta de servicio no puede abrir esa carpeta» | La carpeta no está compartida con el email de la cuenta, está en la papelera o la URL no es de una carpeta |
+| «Ya existe una conexión de google_drive con la cuenta …» | Esa cuenta de servicio ya está dada de alta. Sustituir la clave de una conexión existente no está disponible todavía |
+| `/health` con `scheduler: degraded` | El contenedor `scheduler` no está en marcha (`docker compose up -d scheduler`) o lleva más de tres intervalos sin completar un tick |
+
+## Hito 2B: sincronización de carpetas de Google Drive
+
+Objetivo: que cada departamento vincule carpetas de Google Drive y Kerno mantenga sus documentos importados, actualizados e indexados sin intervención, con el mismo aislamiento y la misma auditoría que la subida manual. La guía de uso está en [Integración con Google Drive](#integración-con-google-drive).
+
+Se desarrolló en diez pasos, cada uno con su commit y PHPStan, Deptrac y los tests en verde:
+
+1. **Dominio de fuentes remotas**: `SourceConnection`, `FolderDepartmentMapping`, `TrackedRemoteFile` y `SourceSyncRun`, y `DocumentRegistrar` compartido con la subida manual.
+2. **Persistencia**: tablas `source_connections`, `folder_department_mappings`, `tracked_remote_files` y `source_sync_runs`. Un documento remoto es único por departamento, origen e id externo, y solo puede haber una ejecución activa por vinculación.
+3. **Cifrado**: `SodiumCredentialCipher` (`secretbox`, prefijo de versión `v1:`) y `GoogleServiceAccountKey`, que valida la clave y no la muestra en `var_dump`, excepciones ni serialización.
+4. **Adaptador de Google Drive** con `HttpClient`, sin la librería de Google: firma del JWT con OpenSSL, token solo en la memoria del proceso, reintentos ante 429 y 5xx, listado recursivo paginado que comprueba primero la carpeta raíz, exportación de los formatos nativos y descarga con límite de tamaño. Los accesos directos no se siguen.
+5. **Casos de uso**: registrar y verificar conexiones; vincular, pausar, reanudar, asumir y desvincular carpetas; sincronizar (`SyncFolderBinding`) e importar (`ImportRemoteFile`). Un archivo modificado conserva su documento con una nueva generación; un listado incompleto nunca borra.
+6. **Messenger, Scheduler y CLI**: colas separadas para escaneos (`async_source_sync`) e importaciones (`async_source_import`), schedule `document_sync`, servicio `scheduler`, latido, `SchedulerHealthCheck` y `kerno:documents:sync`. Una importación que agota los reintentos queda como `import_failed` con el error saneado por `SecretRedactor`.
+7. **Auditoría**: diez acciones nuevas (`SOURCE_CONNECTION_REGISTERED`, `SOURCE_CONNECTION_VERIFIED`, `SOURCE_FOLDER_LINKED`, `SOURCE_FOLDER_UNLINKED`, `SOURCE_MAPPING_CHANGED`, `SOURCE_MAPPING_SUSPENDED`, `SOURCE_SYNC_COMPLETED`, `SOURCE_SYNC_FAILED`, `DOCUMENT_CONTENT_REPLACED`, `DOCUMENT_REMOVED_AT_SOURCE`). La primera importación es un `DOCUMENT_UPLOADED` con `source = google_drive`. Ningún registro contiene credenciales, claves ni tokens.
+8. **Interfaz**: `/admin/integrations/google-drive`, `/documents/sources` (Live Component con panel de incidencias paginado) y origen de cada documento en `/documents`. `SecretRedactingProcessor` oculta secretos también en los logs.
+9. **`Hito2BAcceptanceTest`**: 50 archivos en tres niveles con todos los casos (formatos binarios y nativos, duplicado, archivos demasiado grandes, acceso directo, formatos no admitidos), segunda sincronización sin descargas, modificación y renombrado, borrado y salida de la carpeta, corte del listado y aislamiento entre dos departamentos, incluida una consulta pgvector prefiltrada por departamento.
+10. **Documentación** (esta sección y la guía).
+
 ## Calidad y tests
 
-Antes de dar por terminada cualquier tarea, deben pasar las tres comprobaciones:
+Antes de dar por terminada cualquier tarea, deben pasar estas comprobaciones:
 
 ```bash
 docker compose exec app vendor/bin/phpstan analyse
 docker compose exec app vendor/bin/deptrac analyse
+docker compose exec app php bin/console doctrine:schema:validate
+docker compose exec app php bin/console lint:container
+docker compose exec app php bin/console lint:twig templates src
 docker compose exec app bin/phpunit
 ```
 
@@ -371,11 +509,11 @@ Cada test se ejecuta dentro de una transacción que se deshace al terminar (`dam
 | `tests/Unit` | Dominio y piezas aisladas, sin base de datos |
 | `tests/Integration` | Casos de uso, repositorios, seguridad, auditoría, cola de Messenger y consola, con el contenedor de Symfony y PostgreSQL |
 | `tests/Functional` | Peticiones HTTP completas: login, administración, documentos, Live Components y criterios de aceptación |
-| `tests/External` | Adaptadores contra los contenedores reales de Docling y Ollama. Se excluyen por defecto: `bin/phpunit --group external` |
+| `tests/External` | Adaptadores contra los contenedores reales de Docling y Ollama y contra Google Drive. Se excluyen por defecto: `bin/phpunit --group external` |
 
-En los demás tests, Docling, Ollama, el almacenamiento y la cola se sustituyen por dobles deterministas de `tests/Support`.
+En los demás tests, Docling, Ollama, Google Drive, el almacenamiento y las colas se sustituyen por dobles deterministas de `tests/Support`. Las respuestas de la API de Drive de `tests/Fixtures/GoogleDrive` están construidas a partir de la documentación pública.
 
-Al cierre del Hito 1 había 237 tests. Al cierre del Hito 2A hay 588 tests, y PHPStan y Deptrac terminan sin errores.
+Al cierre del Hito 1 había 237 tests; al del Hito 2A, 588; al del Hito 2B, 1038. PHPStan y Deptrac terminan sin errores.
 
 ## Hoja de ruta
 
@@ -383,7 +521,7 @@ Al cierre del Hito 1 había 237 tests. Al cierre del Hito 2A hay 588 tests, y PH
 |---|---|
 | 0 | Cimientos, entorno reproducible y guardarraíles (hecho, con las partes pendientes indicadas arriba) |
 | 1 | Identidad, departamentos, seguridad y auditoría (hecho) |
-| 2 | [Pipeline de ingesta documental](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). 2A: subida manual, extracción, troceado e indexado (hecho). 2B: conectores de Google Drive y SharePoint con sincronización programada (Scheduler), siguiente paso |
+| 2 | [Pipeline de ingesta documental](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). 2A: subida manual, extracción, troceado e indexado (hecho). 2B: Google Drive con sincronización programada (hecho). SharePoint no está incluido en el 2B |
 | 3 | [Motor RAG seguro y chat con citas](docs/hitos/hito_3_motor_rag_seguro_y_chat_streaming_sse.md) en streaming |
 | 4 | [Generador de presupuestos y propuestas](docs/hitos/hito_4_generador_de_presupuestos_y_propuestas.md) |
 | 5 | [Adaptador SMB/NAS y empaquetado para instalar en cliente](docs/hitos/hito_5_adaptador_local_smb_y_empaquetado_appliance.md) |
