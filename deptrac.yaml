@@ -10,8 +10,10 @@
 #   otro módulo.
 # - Shared: cada capa puede usar la Shared del mismo rol o inferior. Shared no
 #   depende de ningún módulo.
-# - Grafo de módulos permitido (el mismo que la versión anterior):
-#     DocumentIngestion, KnowledgeRetrieval, AuditCompliance -> IdentityAccess
+# - Grafo de módulos permitido:
+#     DocumentIngestion, KnowledgeRetrieval -> IdentityAccess
+#     AuditCompliance -> IdentityAccess, DocumentIngestion (sus eventos de
+#       integración, para auditarlos; Hito 2, decisión D2)
 #     ProposalGenerator -> IdentityAccess, KnowledgeRetrieval
 # - Frameworks (AGENTS.md, secciones 3 y 6.3): ningún Domain puede usar
 #   Symfony ni Doctrine. Application solo puede usar el atributo
@@ -208,7 +210,7 @@ deptrac:
       - VendorFramework
       - MessengerHandlerAttribute
 
-    # AuditCompliance (puede usar Application de: IdentityAccess)
+    # AuditCompliance (puede usar Application de: IdentityAccess, DocumentIngestion)
     AuditComplianceDomain:
       - SharedDomain
     AuditComplianceApplication:
@@ -216,6 +218,7 @@ deptrac:
       - SharedDomain
       - SharedApplication
       - IdentityAccessApplication
+      - DocumentIngestionApplication
       - MessengerHandlerAttribute
     AuditComplianceInfrastructure:
       - AuditComplianceDomain
@@ -224,5 +227,6 @@ deptrac:
       - SharedApplication
       - SharedInfrastructure
       - IdentityAccessApplication
+      - DocumentIngestionApplication
       - VendorFramework
       - MessengerHandlerAttribute
