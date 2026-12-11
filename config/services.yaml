@@ -49,6 +49,7 @@ services:
     App\DocumentIngestion\Domain\Source\TrackedRemoteFileRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineTrackedRemoteFileRepository'
     App\DocumentIngestion\Domain\Source\SourceSyncRunRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineSourceSyncRunRepository'
     App\DocumentIngestion\Domain\Source\CredentialCipher: '@App\DocumentIngestion\Infrastructure\Security\SodiumCredentialCipher'
+    App\DocumentIngestion\Domain\Source\RemoteDocumentSource: '@App\DocumentIngestion\Infrastructure\GoogleDrive\GoogleDriveDocumentSource'
 
 when@test:
     services:
@@ -70,3 +71,10 @@ when@test:
         App\DocumentIngestion\Domain\Embedding\EmbeddingGenerator: '@App\Tests\Support\DocumentIngestion\FakeEmbeddingGenerator'
         App\DocumentIngestion\Domain\Storage\DocumentStorage: '@App\Tests\Support\DocumentIngestion\InMemoryDocumentStorage'
         App\DocumentIngestion\Application\Processing\DocumentProcessingQueue: '@App\Tests\Support\DocumentIngestion\RecordingDocumentProcessingQueue'
+
+        # El adaptador real de Drive y el cifrado no los usa ningún servicio
+        # en test (los casos de uso reciben un doble): estos alias públicos
+        # evitan que el contenedor los elimine, para que
+        # CredentialCipherWiringTest compruebe su construcción real.
+        test.credential_cipher: { alias: App\DocumentIngestion\Domain\Source\CredentialCipher, public: true }
+        test.google_drive.document_source: { alias: App\DocumentIngestion\Infrastructure\GoogleDrive\GoogleDriveDocumentSource, public: true }

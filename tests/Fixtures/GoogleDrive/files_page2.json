@@ -1,0 +1,23 @@
+{
+  "incompleteSearch": false,
+  "files": [
+    {
+      "id": "1DocxVwx",
+      "name": "Procedimiento de montaje.docx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "size": "52480",
+      "md5Checksum": "e4d909c290d0fb1ca068ffaddf22cbd0",
+      "modifiedTime": "2026-11-08T08:00:00.000Z",
+      "version": "9"
+    },
+    {
+      "id": "1XlsxYz0",
+      "name": "Mediciones.xlsx",
+      "mimeType": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "size": "20480",
+      "md5Checksum": "0cc175b9c0f1b6a831c399e269772661",
+      "modifiedTime": "2026-11-09T08:00:00.000Z",
+      "version": "4"
+    }
+  ]
+}

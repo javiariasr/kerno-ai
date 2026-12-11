@@ -4,28 +4,30 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\DocumentIngestion\Security;
 
+use App\DocumentIngestion\Domain\Source\CredentialCipher;
+use App\DocumentIngestion\Infrastructure\GoogleDrive\GoogleDriveDocumentSource;
 use App\DocumentIngestion\Infrastructure\Security\SodiumCredentialCipher;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
 /**
- * La clave de .env.test es válida para SodiumCredentialCipher, que la recibe
- * con %env(base64:INTEGRATION_ENCRYPTION_KEY)%. Hasta que un adaptador
- * inyecte el puerto CredentialCipher (paso 4), el contenedor de test lo
- * elimina por no usado; la inyección la comprueba lint:container.
+ * El contenedor real construye el cifrado con la clave de .env.test
+ * (%env(base64:INTEGRATION_ENCRYPTION_KEY)%) y el adaptador de Drive que lo
+ * usa. Los alias test.* de services.yaml evitan que el contenedor de test los
+ * elimine por no usados.
  */
 final class CredentialCipherWiringTest extends KernelTestCase
 {
-    public function testTestEnvironmentKeyIsAValidSodiumKey(): void
+    public function testTheContainerBuildsTheSodiumCipherWithTheEnvironmentKey(): void
     {
-        self::bootKernel();
-        $encoded = $_SERVER['INTEGRATION_ENCRYPTION_KEY'] ?? $_ENV['INTEGRATION_ENCRYPTION_KEY'] ?? null;
-        self::assertIsString($encoded, 'INTEGRATION_ENCRYPTION_KEY debe estar en .env.test');
+        $cipher = self::getContainer()->get('test.credential_cipher');
 
-        $key = base64_decode($encoded, true);
-        self::assertIsString($key);
-        self::assertSame(\SODIUM_CRYPTO_SECRETBOX_KEYBYTES, \strlen($key));
-
-        $cipher = new SodiumCredentialCipher($key);
+        self::assertInstanceOf(CredentialCipher::class, $cipher);
+        self::assertInstanceOf(SodiumCredentialCipher::class, $cipher);
         self::assertSame('{"secreto":true}', $cipher->decrypt($cipher->encrypt('{"secreto":true}')));
+    }
+
+    public function testTheContainerBuildsTheGoogleDriveAdapter(): void
+    {
+        self::assertInstanceOf(GoogleDriveDocumentSource::class, self::getContainer()->get('test.google_drive.document_source'));
     }
 }

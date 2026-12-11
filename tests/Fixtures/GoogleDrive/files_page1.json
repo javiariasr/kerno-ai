@@ -1,0 +1,51 @@
+{
+  "nextPageToken": "page-2-token",
+  "incompleteSearch": false,
+  "files": [
+    {
+      "id": "1SubfolderDef",
+      "name": "2026",
+      "mimeType": "application/vnd.google-apps.folder",
+      "modifiedTime": "2026-11-02T09:00:00.000Z",
+      "version": "3"
+    },
+    {
+      "id": "1ShortcutGhi",
+      "name": "Acceso a tarifas de RRHH",
+      "mimeType": "application/vnd.google-apps.shortcut",
+      "modifiedTime": "2026-11-03T09:00:00.000Z",
+      "version": "1"
+    },
+    {
+      "id": "1GoogleDocJkl",
+      "name": "Propuesta Acme",
+      "mimeType": "application/vnd.google-apps.document",
+      "modifiedTime": "2026-11-04T10:15:00.000Z",
+      "version": "42"
+    },
+    {
+      "id": "1GoogleSheetMno",
+      "name": "Tarifas 2026",
+      "mimeType": "application/vnd.google-apps.spreadsheet",
+      "modifiedTime": "2026-11-05T11:00:00.000Z",
+      "version": "7"
+    },
+    {
+      "id": "1GoogleFormPqr",
+      "name": "Encuesta de satisfacción",
+      "mimeType": "application/vnd.google-apps.form",
+      "modifiedTime": "2026-11-06T12:00:00.000Z",
+      "version": "2"
+    },
+    {
+      "id": "1PdfStu",
+      "name": "Condiciones generales.pdf",
+      "mimeType": "application/pdf",
+      "size": "184320",
+      "md5Checksum": "9e107d9d372bb6826bd81d3542a419d6",
+      "sha256Checksum": "d7a8fbb307d7809469ca9abcb0082e4f8d5651e46d3cdb762d02d0bf37c9e592",
+      "modifiedTime": "2026-11-07T13:30:00.000Z",
+      "version": "5"
+    }
+  ]
+}

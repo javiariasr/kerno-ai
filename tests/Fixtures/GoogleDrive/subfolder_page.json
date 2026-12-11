@@ -1,0 +1,21 @@
+{
+  "incompleteSearch": false,
+  "files": [
+    {
+      "id": "1NestedPdf123",
+      "name": "Oferta 2026-031.pdf",
+      "mimeType": "application/pdf",
+      "size": "1048576",
+      "md5Checksum": "900150983cd24fb0d6963f7d28e17f72",
+      "modifiedTime": "2026-11-10T16:45:00.000Z",
+      "version": "2"
+    },
+    {
+      "id": "1FolderRootAbc",
+      "name": "Bucle a la raíz",
+      "mimeType": "application/vnd.google-apps.folder",
+      "modifiedTime": "2026-11-10T16:45:00.000Z",
+      "version": "1"
+    }
+  ]
+}
