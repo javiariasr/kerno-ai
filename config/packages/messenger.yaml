@@ -48,11 +48,24 @@ messenger:
             retry_strategy:
                 delay: 30000
                 multiplier: 4
-        # Sincronización de orígenes remotos (D24): escaneos de vinculaciones
-        # e importación de archivos. El consumo, los reintentos y el
-        # Scheduler se configuran en el paso 6.
+        # Sincronización de orígenes remotos (D24), en dos colas para que un
+        # escaneo (SyncFolderBinding, SyncDueMappings: un listado, segundos)
+        # no espere detrás de cientos de descargas de hasta 50 MB. El
+        # servicio scheduler consume async_source_sync antes que
+        # async_source_import.
         async_source_sync:
             dsn: 'doctrine://default?queue_name=async_source_sync'
+        # Descargas: los errores transitorios (red, 429, 5xx, cuota) se
+        # reintentan 5 veces, a los 30 s, 2 min, 8 min, 32 min y 1 h (máximo).
+        # Agotados, RemoteImportFailureListener marca el archivo como
+        # import_failed y el mensaje pasa al transporte failed.
+        async_source_import:
+            dsn: 'doctrine://default?queue_name=async_source_import'
+            retry_strategy:
+                max_retries: 5
+                delay: 30000
+                multiplier: 4
+                max_delay: 3600000
         # sync: 'sync://'
 
     routing:
@@ -61,7 +74,8 @@ messenger:
         Symfony\Component\Notifier\Message\SmsMessage: async
         App\DocumentIngestion\Application\Command\ProcessDocument: async_ingestion
         App\DocumentIngestion\Application\Source\SyncFolderBinding: async_source_sync
-        App\DocumentIngestion\Application\Source\ImportRemoteFile: async_source_sync
+        App\DocumentIngestion\Application\Source\SyncDueMappings: async_source_sync
+        App\DocumentIngestion\Application\Source\ImportRemoteFile: async_source_import
 
         # Route your messages to the transports
         # 'App\Message\YourMessage': async
@@ -74,4 +88,5 @@ when@test:
         transports:
             async_ingestion: 'in-memory://?serialize=true'
             async_source_sync: 'in-memory://?serialize=true'
+            async_source_import: 'in-memory://?serialize=true'
             failed: 'in-memory://?serialize=true'

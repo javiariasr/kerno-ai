@@ -126,7 +126,7 @@ abstract class SourceApplicationTestCase extends DocumentApplicationTestCase
     protected function runPendingImports(): void
     {
         while ($this->processedImports < \count($this->syncQueue->imports)) {
-            $this->handle($this->syncQueue->imports[$this->processedImports++], 'async_source_sync');
+            $this->handle($this->syncQueue->imports[$this->processedImports++], 'async_source_import');
         }
     }
 

@@ -25,9 +25,10 @@ doctrine:
             encrypted_credentials: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\EncryptedCredentialsType
 
         # document_chunks no es una entidad: la escribe DbalChunkIndex y tiene
-        # columnas que DBAL no conoce (vector, tsvector). Sin este filtro,
-        # schema:validate y migrations:diff propondrían borrarla.
-        schema_filter: '~^(?!document_chunks$)~'
+        # columnas que DBAL no conoce (vector, tsvector). scheduler_heartbeats
+        # la escribe SchedulerHeartbeat con DBAL. Sin este filtro,
+        # schema:validate y migrations:diff propondrían borrarlas.
+        schema_filter: '~^(?!(document_chunks|scheduler_heartbeats)$)~'
 
         # IMPORTANT: You MUST configure your server version,
         # either here or in the DATABASE_URL env var (see .env file)

@@ -350,7 +350,7 @@ final class SyncFolderBindingTest extends SourceApplicationTestCase
         $this->put('1Oferta', 'Oferta.pdf', self::pdf('oferta'));
         $this->sync();
 
-        $this->handle($this->syncQueue->imports[0], 'async_source_sync');
+        $this->handle($this->syncQueue->imports[0], 'async_source_import');
 
         self::assertSame(['1Oferta'], $this->remote->downloads);
         self::assertSame(1, $this->countRows("SELECT count(*) FROM documents WHERE external_id = '1Oferta'"));

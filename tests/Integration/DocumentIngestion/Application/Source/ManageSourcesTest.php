@@ -34,6 +34,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Symfony\Component\Clock\Clock;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Symfony\Component\Messenger\Stamp\HandledStamp;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 final class ManageSourcesTest extends SourceApplicationTestCase
 {
@@ -368,7 +369,7 @@ final class ManageSourcesTest extends SourceApplicationTestCase
     {
         $bus = self::getContainer()->get('ingestion.bus');
         \assert($bus instanceof MessageBusInterface);
-        $envelope = $bus->dispatch(new SyncDueMappings('scheduled', $minIntervalSeconds));
+        $envelope = $bus->dispatch(new SyncDueMappings('scheduled', $minIntervalSeconds), [new ReceivedStamp('async_source_sync')]);
         $result = $envelope->last(HandledStamp::class)?->getResult();
         self::assertIsArray($result);
 

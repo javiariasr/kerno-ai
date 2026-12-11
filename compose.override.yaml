@@ -70,3 +70,31 @@ services:
         condition: service_started
     networks:
       - kerno-net
+
+  # Sincronización de Google Drive (Hito 2B): genera los ticks del schedule
+  # document_sync y consume las colas de la sincronización remota. El orden
+  # de los transportes es su prioridad: los ticks y los escaneos
+  # (async_source_sync) pasan antes que las descargas (async_source_import).
+  # El worker sigue dedicado a async_ingestion, así que Docling y Ollama no
+  # esperan detrás de las descargas. Como el worker, no recarga el código:
+  # tras cambiar src/ o config/, `docker compose restart scheduler`.
+  scheduler:
+    image: kerno-app:dev
+    container_name: kerno-scheduler
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["php", "bin/console", "messenger:consume", "scheduler_document_sync", "async_source_sync", "async_source_import", "--bus=ingestion.bus", "--time-limit=3600", "--memory-limit=256M"]
+    healthcheck:
+      disable: true
+    volumes:
+      - .:/app
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://kerno:kerno_secret@db:5432/kerno?serverVersion=17&charset=utf8"
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    networks:
+      - kerno-net

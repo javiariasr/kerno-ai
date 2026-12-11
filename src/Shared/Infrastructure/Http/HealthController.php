@@ -12,8 +12,9 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * GET /health: estado de PostgreSQL (con pgvector), Ollama y docling-serve.
- * 200 si todo responde; 503 si alguna dependencia falla.
+ * GET /health: estado de PostgreSQL (con pgvector), Ollama, docling-serve y
+ * el scheduler. 200 si todo responde; 503 si alguna dependencia falla. Un
+ * check degraded (sin fallo) pone el estado global en degraded con 200.
  */
 #[AsController]
 final readonly class HealthController
@@ -32,15 +33,16 @@ final readonly class HealthController
     {
         $results = [];
         $healthy = true;
-
+        $degraded = false;
         foreach ($this->checks as $check) {
             $result = $check->check();
             $results[$check->name()] = $result->toArray();
             $healthy = $healthy && $result->healthy;
+            $degraded = $degraded || $result->degraded;
         }
 
         $response = new JsonResponse(
-            ['status' => $healthy ? 'ok' : 'degraded', 'checks' => $results],
+            ['status' => $healthy && !$degraded ? 'ok' : 'degraded', 'checks' => $results],
             $healthy ? Response::HTTP_OK : Response::HTTP_SERVICE_UNAVAILABLE,
         );
         $response->headers->set('Cache-Control', 'no-store');

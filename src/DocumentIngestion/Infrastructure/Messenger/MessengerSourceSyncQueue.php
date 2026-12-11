@@ -11,7 +11,8 @@ use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Messenger\MessageBusInterface;
 
 /**
- * Los dos mensajes van al transporte async_source_sync (messenger.yaml).
+ * SyncFolderBinding va a async_source_sync e ImportRemoteFile a
+ * async_source_import (messenger.yaml).
  */
 final readonly class MessengerSourceSyncQueue implements SourceSyncQueue
 {

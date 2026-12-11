@@ -1,0 +1,13 @@
+# yaml-language-server: $schema=../schema.json
+scheduler:
+    # Cada tick se envía al transporte de Messenger enrutado para su clase
+    # (SyncDueMappings → async_source_sync).
+    use_messenger_routing: true
+
+    schedules:
+        # DocumentSyncSchedule (#[AsSchedule('document_sync')]). Con estado en
+        # cache.scheduler: tras reiniciar el servicio retoma la cadencia y
+        # ejecuta una sola vez los ticks perdidos.
+        document_sync:
+            stateful: true
+            process_only_last_missed_run: true

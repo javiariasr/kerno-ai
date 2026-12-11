@@ -86,6 +86,24 @@ final readonly class DbalFolderMappingReadModel implements FolderMappingReadMode
         return array_map(self::toMappingView(...), $rows);
     }
 
+    /**
+     * Todas las vinculaciones, sin filtrar por departamento, solo para
+     * kerno:documents:sync --status (operación del servidor). Son metadatos
+     * de la sincronización: nunca contenido de documentos ni fragmentos.
+     * No forma parte de FolderMappingReadModel para que ningún caso de uso
+     * con un usuario lo pueda usar.
+     *
+     * @return list<FolderMappingView>
+     */
+    public function listAllForOperators(): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            \sprintf(self::SELECT_MAPPINGS, self::RUN_COLUMNS).' ORDER BY dep.name, m.remote_folder_name, m.id',
+        );
+
+        return array_map(self::toMappingView(...), $rows);
+    }
+
     public function byId(SecurityContext $context, string $mappingId): ?FolderMappingView
     {
         $mappingId = strtolower($mappingId);

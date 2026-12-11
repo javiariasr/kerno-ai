@@ -50,6 +50,9 @@ services:
     App\DocumentIngestion\Domain\Source\SourceSyncRunRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineSourceSyncRunRepository'
     App\DocumentIngestion\Domain\Source\CredentialCipher: '@App\DocumentIngestion\Infrastructure\Security\SodiumCredentialCipher'
     App\DocumentIngestion\Domain\Source\RemoteDocumentSource: '@App\DocumentIngestion\Infrastructure\GoogleDrive\GoogleDriveDocumentSource'
+    # Dos clases implementan este puerto (la cola de Messenger y
+    # CapturingSourceSyncQueue, que la decora): el alias no se crea solo.
+    App\DocumentIngestion\Application\Source\SourceSyncQueue: '@App\DocumentIngestion\Infrastructure\Messenger\MessengerSourceSyncQueue'
 
 when@test:
     services:
