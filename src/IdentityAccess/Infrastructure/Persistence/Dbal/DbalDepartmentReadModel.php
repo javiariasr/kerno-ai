@@ -6,6 +6,7 @@ namespace App\IdentityAccess\Infrastructure\Persistence\Dbal;
 
 use App\IdentityAccess\Application\Department\DepartmentReadModel;
 use App\IdentityAccess\Application\Department\View\DepartmentView;
+use App\Shared\Infrastructure\Persistence\Dbal\DbalRow;
 use Doctrine\DBAL\Connection;
 
 final readonly class DbalDepartmentReadModel implements DepartmentReadModel

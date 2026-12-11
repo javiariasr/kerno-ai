@@ -38,6 +38,15 @@ final class Document
     private ?\DateTimeImmutable $deletedAt = null;
     private \DateTimeImmutable $updatedAt;
 
+    /**
+     * Bloqueo optimista: lo incrementa la persistencia en cada escritura para
+     * que un cambio de la web (borrar, reprocesar) y uno del worker sobre el
+     * mismo documento no se pisen. El dominio no lo lee.
+     *
+     * @phpstan-ignore property.onlyWritten
+     */
+    private int $version = 1;
+
     private function __construct(
         private readonly DocumentId $id,
         private readonly OwningDepartmentId $departmentId,

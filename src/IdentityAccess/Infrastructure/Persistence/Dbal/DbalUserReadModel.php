@@ -10,6 +10,7 @@ use App\IdentityAccess\Application\User\View\UserDepartmentView;
 use App\IdentityAccess\Application\User\View\UserPage;
 use App\IdentityAccess\Application\User\View\UserSecurityProfile;
 use App\IdentityAccess\Application\User\View\UserView;
+use App\Shared\Infrastructure\Persistence\Dbal\DbalRow;
 use Doctrine\DBAL\Connection;
 
 final readonly class DbalUserReadModel implements UserReadModel

@@ -38,6 +38,9 @@ services:
 
     App\AuditCompliance\Domain\AuditLogRepository: '@App\AuditCompliance\Infrastructure\Persistence\Doctrine\DoctrineAuditLogRepository'
 
+    App\DocumentIngestion\Domain\Document\DocumentRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineDocumentRepository'
+    App\DocumentIngestion\Domain\Index\ChunkIndex: '@App\DocumentIngestion\Infrastructure\Persistence\Dbal\DbalChunkIndex'
+
 when@test:
     services:
         # Captura los eventos publicados en event.bus para que los tests

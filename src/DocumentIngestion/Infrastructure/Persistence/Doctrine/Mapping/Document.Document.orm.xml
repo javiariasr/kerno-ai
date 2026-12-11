@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <!--
+        Las claves foráneas hacia departments y users no se pueden declarar
+        aquí sin una asociación con entidades de IdentityAccess: las añade
+        DocumentSchemaListener al esquema que genera Doctrine. Los CHECK solo
+        están en la migración (Doctrine no los compara).
+    -->
+    <entity name="App\DocumentIngestion\Domain\Document\Document" table="documents">
+        <indexes>
+            <!-- Documentos en cola o procesándose: los que la interfaz consulta
+                 y los que se buscan para detectar procesamientos atascados.
+                 Los predicados "where" están escritos tal como los devuelve
+                 PostgreSQL 17 (pg_get_expr); si no, schema:validate siempre
+                 vería una diferencia. -->
+            <index name="idx_documents_in_progress" columns="status,updated_at">
+                <options>
+                    <option name="where">((status)::text = ANY (ARRAY[('pending'::character varying)::text, ('extracting'::character varying)::text, ('embedding'::character varying)::text]))</option>
+                </options>
+            </index>
+        </indexes>
+
+        <unique-constraints>
+            <!-- Deduplicación por departamento (D9): un documento borrado no
+                 impide volver a subir el mismo archivo. -->
+            <unique-constraint name="uniq_documents_department_hash_active" columns="department_id,content_hash_sha256">
+                <options>
+                    <option name="where">((status)::text &lt;&gt; 'deleted'::text)</option>
+                </options>
+            </unique-constraint>
+            <!-- Destino de la FK compuesta de document_chunks: impide que un
+                 fragmento tenga un departamento distinto del de su documento. -->
+            <unique-constraint name="uniq_documents_id_department" columns="id,department_id"/>
+            <unique-constraint name="uniq_documents_source_external" columns="source,external_id">
+                <options>
+                    <option name="where">(external_id IS NOT NULL)</option>
+                </options>
+            </unique-constraint>
+        </unique-constraints>
+
+        <id name="id" type="document_id"/>
+
+        <field name="departmentId" column="department_id" type="owning_department_id"/>
+        <field name="source" type="string" length="20" enum-type="App\DocumentIngestion\Domain\Document\DocumentSource"/>
+        <field name="externalId" column="external_id" type="string" length="255" nullable="true"/>
+        <field name="fileName" column="original_filename" type="file_name" length="255"/>
+        <field name="format" type="string" length="10" enum-type="App\DocumentIngestion\Domain\Document\DocumentFormat"/>
+        <field name="sizeBytes" column="size_bytes" type="bigint"/>
+        <field name="contentHash" column="content_hash_sha256" type="content_hash" length="64">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+        <field name="storageKey" column="storage_key" type="storage_key" length="255"/>
+        <field name="uploadedBy" column="uploaded_by" type="uploader_id"/>
+        <field name="uploadedAt" column="uploaded_at" type="datetimetz_immutable"/>
+
+        <field name="status" type="string" length="20" enum-type="App\DocumentIngestion\Domain\Document\DocumentStatus"/>
+        <field name="failureReason" column="failure_reason" type="string" length="40" nullable="true" enum-type="App\DocumentIngestion\Domain\Document\FailureReason"/>
+        <field name="failureDetail" column="failure_detail" type="string" length="1000" nullable="true"/>
+        <field name="attempts" type="integer"/>
+        <field name="generation" type="integer"/>
+        <field name="pageCount" column="page_count" type="integer" nullable="true"/>
+        <field name="chunkCount" column="chunk_count" type="integer"/>
+        <field name="embeddingModel" column="embedding_model" type="string" length="100" nullable="true"/>
+        <field name="processingStartedAt" column="processing_started_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="lastIndexedAt" column="last_indexed_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="deletedAt" column="deleted_at" type="datetimetz_immutable" nullable="true"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+
+        <field name="version" type="integer" version="true"/>
+    </entity>
+
+</doctrine-mapping>

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\IdentityAccess\Infrastructure\Persistence\Dbal;
+namespace App\Shared\Infrastructure\Persistence\Dbal;
 
 /**
  * Conversión de valores devueltos por pdo_pgsql a tipos PHP.
  *
- * @internal
+ * Compartido por los read models DBAL de todos los módulos.
  */
 final class DbalRow
 {
@@ -41,6 +41,21 @@ final class DbalRow
     public static function utc(mixed $value): \DateTimeImmutable
     {
         return (new \DateTimeImmutable(self::string($value)))->setTimezone(new \DateTimeZone('UTC'));
+    }
+
+    public static function nullableString(mixed $value): ?string
+    {
+        return null === $value ? null : self::string($value);
+    }
+
+    public static function nullableInt(mixed $value): ?int
+    {
+        return null === $value ? null : self::int($value);
+    }
+
+    public static function nullableUtc(mixed $value): ?\DateTimeImmutable
+    {
+        return null === $value ? null : self::utc($value);
     }
 
     /**
