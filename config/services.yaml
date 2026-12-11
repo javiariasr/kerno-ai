@@ -53,3 +53,15 @@ when@test:
             public: true
             tags:
                 - { name: messenger.message_handler, bus: event.bus, handles: App\Shared\Application\Bus\Event, priority: -100 }
+
+        # Ningún test llama a Docling, Ollama ni al disco real a través del
+        # contenedor; los adaptadores reales tienen sus propios tests y el
+        # grupo external los prueba contra los servicios.
+        App\Tests\Support\DocumentIngestion\FakeDocumentExtractor: { public: true }
+        App\Tests\Support\DocumentIngestion\FakeEmbeddingGenerator: { public: true }
+        App\Tests\Support\DocumentIngestion\InMemoryDocumentStorage: { public: true }
+        App\Tests\Support\DocumentIngestion\RecordingDocumentProcessingQueue: { public: true }
+        App\DocumentIngestion\Domain\Extraction\DocumentExtractor: '@App\Tests\Support\DocumentIngestion\FakeDocumentExtractor'
+        App\DocumentIngestion\Domain\Embedding\EmbeddingGenerator: '@App\Tests\Support\DocumentIngestion\FakeEmbeddingGenerator'
+        App\DocumentIngestion\Domain\Storage\DocumentStorage: '@App\Tests\Support\DocumentIngestion\InMemoryDocumentStorage'
+        App\DocumentIngestion\Application\Processing\DocumentProcessingQueue: '@App\Tests\Support\DocumentIngestion\RecordingDocumentProcessingQueue'
