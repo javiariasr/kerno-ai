@@ -1,0 +1,11 @@
+# Clientes HTTP de los motores locales de IA. timeout es el tiempo máximo de
+# inactividad de cada petición; el límite total de una conversión de Docling
+# lo controla DoclingHttpExtractor con DOCLING_CONVERSION_TIMEOUT.
+http_client:
+    scoped_clients:
+        docling.client:
+            base_uri: '%env(DOCLING_BASE_URL)%'
+            timeout: '%env(float:DOCLING_REQUEST_TIMEOUT)%'
+        ollama.client:
+            base_uri: '%env(OLLAMA_BASE_URL)%'
+            timeout: '%env(float:OLLAMA_EMBEDDING_TIMEOUT)%'

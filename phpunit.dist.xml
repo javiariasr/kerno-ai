@@ -23,6 +23,14 @@
         </testsuite>
     </testsuites>
 
+    <!-- Los tests contra docling-serve y Ollama reales (tests/External) solo
+         se ejecutan con la opción group de bin/phpunit: "group external". -->
+    <groups>
+        <exclude>
+            <group>external</group>
+        </exclude>
+    </groups>
+
     <source ignoreSuppressionOfDeprecations="true"
             ignoreIndirectDeprecations="true"
             restrictNotices="true"

@@ -61,6 +61,16 @@ final readonly class StorageKey implements \Stringable
         return new DocumentId(explode('/', $this->value, 3)[1]);
     }
 
+    public function fileName(): string
+    {
+        return explode('/', $this->value, 3)[2];
+    }
+
+    public function isOriginal(): bool
+    {
+        return str_starts_with($this->fileName(), 'original.');
+    }
+
     public function belongsTo(OwningDepartmentId $departmentId, DocumentId $documentId): bool
     {
         return $this->departmentId()->equals($departmentId) && $this->documentId()->equals($documentId);

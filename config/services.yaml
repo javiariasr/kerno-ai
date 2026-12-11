@@ -40,6 +40,10 @@ services:
 
     App\DocumentIngestion\Domain\Document\DocumentRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineDocumentRepository'
     App\DocumentIngestion\Domain\Index\ChunkIndex: '@App\DocumentIngestion\Infrastructure\Persistence\Dbal\DbalChunkIndex'
+    App\DocumentIngestion\Domain\Storage\DocumentStorage: '@App\DocumentIngestion\Infrastructure\Storage\LocalDocumentStorage'
+    App\DocumentIngestion\Domain\Extraction\DocumentExtractor: '@App\DocumentIngestion\Infrastructure\Docling\DoclingHttpExtractor'
+    App\DocumentIngestion\Domain\Embedding\EmbeddingGenerator: '@App\DocumentIngestion\Infrastructure\Ollama\OllamaEmbeddingGenerator'
+    App\DocumentIngestion\Domain\Chunking\TokenCounter: '@App\DocumentIngestion\Infrastructure\Chunking\ApproximateTokenCounter'
 
 when@test:
     services:

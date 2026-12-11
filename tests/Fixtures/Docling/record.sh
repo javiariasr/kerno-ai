@@ -3,11 +3,14 @@
 # adaptador de Docling. Usa la misma API asíncrona que el adaptador
 # (convert/file/async -> status/poll -> result) y las mismas opciones.
 #
-# Uso: tests/Fixtures/Docling/record.sh [URL de docling, por defecto http://localhost:5001]
+# Uso: tests/Fixtures/Docling/record.sh [fixture…]
+#   Sin argumentos graba todas; con nombres (pdf-texto, docx…) solo esas.
+#   DOCLING_URL cambia el servicio (por defecto http://localhost:5001).
 # Los documentos de source/ son sintéticos (sin datos reales de la empresa).
 set -euo pipefail
 
-DOCLING_URL="${1:-http://localhost:5001}"
+DOCLING_URL="${DOCLING_URL:-http://localhost:5001}"
+ONLY=("$@")
 DIR="$(cd "$(dirname "$0")" && pwd)"
 
 pretty() { python3 -I -m json.tool --indent 2 --no-ensure-ascii; }
@@ -15,6 +18,10 @@ pretty() { python3 -I -m json.tool --indent 2 --no-ensure-ascii; }
 record() {
     local source="$1" name="$2"
     local submit status task_id state
+
+    if [[ ${#ONLY[@]} -gt 0 && ! " ${ONLY[*]} " =~ " ${name} " ]]; then
+        return 0
+    fi
 
     # include_images=false: las imágenes en base64 no sirven para el texto y
     # multiplican el tamaño de la respuesta.
@@ -55,3 +62,4 @@ record propuesta-texto.pdf pdf-texto
 record procedimiento-escaneado.pdf pdf-escaneado
 record procedimiento.docx docx
 record tarifas.xlsx xlsx
+record presentacion.pptx pptx

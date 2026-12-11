@@ -25,6 +25,11 @@ final class ExtractionFailed extends \RuntimeException
         return new self(\sprintf('No se pudo extraer el contenido del documento: %s', $detail), FailureReason::ExtractionFailed, $previous);
     }
 
+    public static function emptyContent(): self
+    {
+        return new self('La extracción no encontró texto ni tablas en el documento.', FailureReason::EmptyContent);
+    }
+
     public static function unsupportedContent(string $detail): self
     {
         return new self(\sprintf('El contenido del archivo no es de un formato admitido: %s', $detail), FailureReason::UnsupportedFormat);

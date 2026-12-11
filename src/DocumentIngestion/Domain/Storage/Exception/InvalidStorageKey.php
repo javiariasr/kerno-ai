@@ -24,4 +24,9 @@ final class InvalidStorageKey extends \InvalidArgumentException
     {
         return new self(\sprintf('La clave %s no pertenece al documento %s del departamento %s.', $key, $documentId, $departmentId));
     }
+
+    public static function notAnArtifact(StorageKey $key): self
+    {
+        return new self(\sprintf('%s es el archivo original, no un archivo derivado.', $key));
+    }
 }

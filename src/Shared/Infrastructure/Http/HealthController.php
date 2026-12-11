@@ -12,7 +12,7 @@ use Symfony\Component\HttpKernel\Attribute\AsController;
 use Symfony\Component\Routing\Attribute\Route;
 
 /**
- * GET /health: estado de PostgreSQL (con pgvector) y de Ollama.
+ * GET /health: estado de PostgreSQL (con pgvector), Ollama y docling-serve.
  * 200 si todo responde; 503 si alguna dependencia falla.
  */
 #[AsController]

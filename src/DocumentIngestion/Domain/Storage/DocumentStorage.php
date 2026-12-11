@@ -29,12 +29,16 @@ interface DocumentStorage
      */
     public function open(StorageKey $key): mixed;
 
-    public function put(StorageKey $key, string $contents): void;
+    /**
+     * Guarda un archivo derivado (por ejemplo el resultado de la extracción).
+     * Nunca sustituye al original.
+     */
+    public function putArtifact(StorageKey $key, string $contents): void;
 
     /**
      * Contenido de un archivo derivado, o null si no existe.
      */
-    public function get(StorageKey $key): ?string;
+    public function getArtifact(StorageKey $key): ?string;
 
     public function exists(StorageKey $key): bool;
 
