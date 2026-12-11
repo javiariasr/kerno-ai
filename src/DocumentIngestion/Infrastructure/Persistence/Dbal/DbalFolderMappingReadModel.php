@@ -140,7 +140,7 @@ final readonly class DbalFolderMappingReadModel implements FolderMappingReadMode
         return array_values(array_filter(array_map(self::toRunView(...), $rows)));
     }
 
-    public function trackedFiles(SecurityContext $context, string $mappingId, ?TrackedFileStatus $status = null, int $page = 1, int $perPage = 50): TrackedFilePage
+    public function trackedFiles(SecurityContext $context, string $mappingId, array $statuses = [], int $page = 1, int $perPage = 50): TrackedFilePage
     {
         $page = max(1, $page);
         $perPage = max(1, min($perPage, self::MAX_PER_PAGE));
@@ -151,9 +151,9 @@ final readonly class DbalFolderMappingReadModel implements FolderMappingReadMode
 
         $where = ' WHERE t.mapping_id = :mapping AND m.department_id = ANY(CAST(:authorized_department_ids AS uuid[]))';
         $params = ['mapping' => $mappingId, 'authorized_department_ids' => self::departmentArray($context)];
-        if (null !== $status) {
-            $where .= ' AND t.status = :status';
-            $params['status'] = $status->value;
+        if ([] !== $statuses) {
+            // Valores del enum, sin comillas que escapar.
+            $where .= \sprintf(" AND t.status IN ('%s')", implode("', '", array_map(static fn (TrackedFileStatus $s): string => $s->value, $statuses)));
         }
         $from = ' FROM tracked_remote_files t JOIN folder_department_mappings m ON m.id = t.mapping_id';
 

@@ -6,6 +6,8 @@ namespace App\DocumentIngestion\Application\Command;
 
 use App\DocumentIngestion\Application\Event\DocumentDeleted;
 use App\DocumentIngestion\Domain\Document\DocumentRepository;
+use App\DocumentIngestion\Domain\Document\DocumentSource;
+use App\DocumentIngestion\Domain\Document\Exception\DocumentManagedAtSource;
 use App\DocumentIngestion\Domain\Index\ChunkIndex;
 use App\DocumentIngestion\Domain\Storage\DocumentStorage;
 use App\Shared\Application\Bus\EventBus;
@@ -34,6 +36,9 @@ final readonly class DeleteDocumentHandler
         $document = $this->access->manageableDocument($command->actor, $command->documentId);
         if ($document->isDeleted()) {
             return;
+        }
+        if (DocumentSource::Upload !== $document->source()) {
+            throw DocumentManagedAtSource::cannotDelete($document->id(), $document->source());
         }
 
         $previousStatus = $document->status();

@@ -181,3 +181,8 @@ input[type="search"] { min-width: 18rem; }
 .details dt { color: var(--muted); }
 .details dd { margin: 0; overflow-wrap: anywhere; }
 .form-actions form { margin: 0; }
+
+/* Confirmación desplegable (desvincular carpeta). */
+details.confirm summary { list-style: none; cursor: pointer; }
+details.confirm summary::-webkit-details-marker { display: none; }
+details.confirm[open] form { position: absolute; right: 1.5rem; max-width: 22rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; z-index: 1; }

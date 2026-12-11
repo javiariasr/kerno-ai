@@ -1,0 +1,63 @@
+{% extends 'app/base.html.twig' %}
+
+{% block title %}Carpetas vinculadas · Kerno{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Carpetas vinculadas</h1>
+</div>
+
+{% if error %}
+    <p class="alert is-error" role="alert" data-test="error">{{ error }}</p>
+{% endif %}
+
+<section class="panel">
+    <h2>Vincular carpeta de Google Drive</h2>
+    {% if connections is empty %}
+        <p class="muted" data-test="no-connection">El administrador todavía no ha configurado la conexión con Google Drive.</p>
+    {% else %}
+        <p class="muted">
+            Antes, comparte la carpeta en Drive (permiso de lector) con
+            {% for connection in connections %}<code data-test="principal-email">{{ connection.principalEmail }}</code>{{ not loop.last ? ' o ' }}{% endfor %}.
+            Se importan sus documentos PDF, Word, Excel y PowerPoint, y los de Google Docs, Hojas de cálculo y Presentaciones, también los de sus subcarpetas.
+        </p>
+        <form method="post" action="{{ path('source_link') }}" class="form" data-test="link-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('source-link') }}">
+            <div>
+                <label for="link-folder">URL o ID de la carpeta</label>
+                <input type="text" id="link-folder" name="folder" required value="{{ input.folder }}"
+                       placeholder="https://drive.google.com/drive/folders/…">
+            </div>
+            {% if departments|length > 1 %}
+                <div>
+                    <label for="link-department">Departamento</label>
+                    <select id="link-department" name="department_id" required>
+                        {% for label, id in departments %}
+                            <option value="{{ id }}" {{ id == input.department_id ? 'selected' }}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% else %}
+                <input type="hidden" name="department_id" value="{{ input.department_id }}">
+            {% endif %}
+            {% if connections|length > 1 %}
+                <div>
+                    <label for="link-connection">Cuenta de servicio</label>
+                    <select id="link-connection" name="connection_id" required>
+                        {% for connection in connections %}
+                            <option value="{{ connection.id }}" {{ connection.id == input.connection_id ? 'selected' }}>{{ connection.name }} ({{ connection.principalEmail }})</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            {% endif %}
+            <div class="form-actions">
+                <button type="submit" class="button" data-test="link">Vincular</button>
+            </div>
+        </form>
+    {% endif %}
+</section>
+
+<section>
+    {{ component('FolderMappingTable') }}
+</section>
+{% endblock %}

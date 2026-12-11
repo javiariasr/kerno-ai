@@ -31,5 +31,10 @@ interface FolderMappingReadModel
      */
     public function runs(SecurityContext $context, string $mappingId, int $limit = 20): array;
 
-    public function trackedFiles(SecurityContext $context, string $mappingId, ?TrackedFileStatus $status = null, int $page = 1, int $perPage = 50): TrackedFilePage;
+    /**
+     * Archivos rastreados de la vinculación, por nombre.
+     *
+     * @param list<TrackedFileStatus> $statuses vacío para todos
+     */
+    public function trackedFiles(SecurityContext $context, string $mappingId, array $statuses = [], int $page = 1, int $perPage = 50): TrackedFilePage;
 }

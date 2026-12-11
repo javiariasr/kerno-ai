@@ -19,6 +19,14 @@
 
 <dl class="details">
     <dt>Estado</dt><dd data-test="status">{{ document.status|document_status }}</dd>
+    <dt>Origen</dt>
+    <dd>
+        <span class="tag{{ document.remote ? '' : ' is-muted' }}" data-test="source">{{ document.source|document_source }}</span>
+        {% set remote_url = remote_document_url(document.source, document.externalId) %}
+        {% if remote_url %}
+            <a href="{{ remote_url }}" target="_blank" rel="noopener noreferrer" data-test="remote-link">Abrir el original en {{ document.source|document_source }} ↗</a>
+        {% endif %}
+    </dd>
     <dt>Departamento</dt><dd>{{ document.departmentName }} <span class="tag">{{ document.departmentCode }}</span></dd>
     <dt>Formato</dt><dd>{{ document.format|upper }}</dd>
     <dt>Tamaño</dt><dd>{{ document.sizeBytes|document_size }}</dd>
@@ -40,11 +48,17 @@
                 <button type="submit" class="button is-secondary" data-test="reprocess">Reprocesar</button>
             </form>
         {% endif %}
-        <form method="post" action="{{ path('document_delete', {id: document.id}) }}"
-              onsubmit="return confirm('¿Borrar {{ document.fileName|e('js') }}? Se eliminan el archivo y su contenido indexado.');">
-            <input type="hidden" name="_token" value="{{ csrf_token('document-delete-' ~ document.id) }}">
-            <button type="submit" class="button is-secondary" data-test="delete">Borrar</button>
-        </form>
+        {% if document.remote %}
+            <span class="muted" data-test="managed-at-source" title="Se borra al quitarlo de la carpeta o al desvincular la carpeta.">
+                Este documento se gestiona desde su carpeta vinculada de {{ document.source|document_source }}.
+            </span>
+        {% else %}
+            <form method="post" action="{{ path('document_delete', {id: document.id}) }}"
+                  onsubmit="return confirm('¿Borrar {{ document.fileName|e('js') }}? Se eliminan el archivo y su contenido indexado.');">
+                <input type="hidden" name="_token" value="{{ csrf_token('document-delete-' ~ document.id) }}">
+                <button type="submit" class="button is-secondary" data-test="delete">Borrar</button>
+            </form>
+        {% endif %}
     {% endif %}
 </div>
 {% endblock %}

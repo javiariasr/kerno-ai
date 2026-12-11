@@ -146,11 +146,14 @@ final class DbalSourceReadModelsTest extends SourcePersistenceTestCase
         self::assertSame(TrackedFileStatus::SkippedUnsupported, $second->items[0]->status);
         self::assertNotNull($second->items[0]->detail);
 
-        $failed = $this->mappings->trackedFiles(self::context([self::COMMERCIAL]), self::MAPPING_COMMERCIAL, TrackedFileStatus::ImportFailed);
+        $failed = $this->mappings->trackedFiles(self::context([self::COMMERCIAL]), self::MAPPING_COMMERCIAL, [TrackedFileStatus::ImportFailed]);
         self::assertSame(1, $failed->total);
         self::assertSame('Drive devolvió 500', $failed->items[0]->detail);
 
-        $tracked = $this->mappings->trackedFiles(self::context([self::COMMERCIAL]), self::MAPPING_COMMERCIAL, TrackedFileStatus::Tracked);
+        $issues = $this->mappings->trackedFiles(self::context([self::COMMERCIAL]), self::MAPPING_COMMERCIAL, [TrackedFileStatus::ImportFailed, TrackedFileStatus::SkippedUnsupported]);
+        self::assertSame(['Delta.pdf', 'Gamma.png'], array_map(static fn ($f) => $f->remoteName, $issues->items));
+
+        $tracked = $this->mappings->trackedFiles(self::context([self::COMMERCIAL]), self::MAPPING_COMMERCIAL, [TrackedFileStatus::Tracked]);
         self::assertSame(self::DOC_A, $tracked->items[0]->documentId);
         self::assertSame(2048, $tracked->items[0]->remoteSizeBytes);
     }

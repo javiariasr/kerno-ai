@@ -11,6 +11,7 @@ use App\DocumentIngestion\Application\Query\DocumentView;
 use App\DocumentIngestion\Application\Query\GetDocument;
 use App\DocumentIngestion\Domain\Document\DocumentFormat;
 use App\DocumentIngestion\Domain\Document\DocumentId;
+use App\DocumentIngestion\Domain\Document\Exception\DocumentManagedAtSource;
 use App\DocumentIngestion\Domain\Document\Exception\DocumentNotFound;
 use App\DocumentIngestion\Domain\Document\Exception\DuplicateDocument;
 use App\DocumentIngestion\Domain\Document\Exception\InvalidDocumentSize;
@@ -189,7 +190,13 @@ final class DocumentController extends AbstractController
     {
         $document = $this->manageableDocument($request, $actor, $id, 'delete');
 
-        $this->commands->dispatch(new DeleteDocument($actor, $document->id));
+        try {
+            $this->commands->dispatch(new DeleteDocument($actor, $document->id));
+        } catch (DocumentManagedAtSource) {
+            $this->addFlash('error', \sprintf('%s se gestiona desde su carpeta vinculada: quítalo de la carpeta o desvincúlala.', $document->fileName));
+
+            return $this->redirectToRoute('document_show', ['id' => $document->id], Response::HTTP_SEE_OTHER);
+        }
         $this->addFlash('success', \sprintf('%s se ha borrado.', $document->fileName));
 
         return $this->redirectToRoute('document_index', status: Response::HTTP_SEE_OTHER);

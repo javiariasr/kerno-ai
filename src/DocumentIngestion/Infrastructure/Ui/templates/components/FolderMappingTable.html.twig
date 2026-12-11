@@ -1,0 +1,135 @@
+{% set mappings = computed.mappings %}
+{% set polling = mappings|filter(m => m.syncing or m.files.pending > 0)|length > 0 %}
+<div{{ attributes.defaults(polling ? {'data-poll': 'delay(3000)|$render'} : {}) }}>
+    {% if mappings is empty %}
+        <p class="empty" data-test="no-mappings">Ningún departamento tuyo tiene carpetas vinculadas todavía.</p>
+    {% else %}
+        <table class="table">
+            <thead>
+                <tr><th>Carpeta</th><th>Departamento</th><th>Propietario</th><th>Estado</th><th>Última sincronización</th><th>Archivos</th><th></th></tr>
+            </thead>
+            <tbody>
+                {% for mapping in mappings %}
+                    {% set run = mapping.latestRun %}
+                    <tr data-test="mapping-row" data-mapping="{{ mapping.id }}" data-status="{{ mapping.status.value }}"{% if mapping.status.value != 'active' %} class="is-inactive"{% endif %}>
+                        <td>
+                            <a href="{{ remote_folder_url(mapping.remoteFolderId) }}" target="_blank" rel="noopener noreferrer" data-test="folder-name">{{ mapping.remoteFolderName }} ↗</a>
+                            {% if mapping.remoteDriveId %}<br><span class="tag is-muted" data-test="shared-drive">Unidad compartida</span>{% endif %}
+                            <br><small class="muted">{{ mapping.connectionName }}</small>
+                        </td>
+                        <td><span class="tag" title="{{ mapping.departmentName }}">{{ mapping.departmentCode }}</span></td>
+                        <td data-test="owner">{{ mapping.ownerName }}</td>
+                        <td>
+                            <span data-test="mapping-status">{{ mapping.status|mapping_status }}</span>
+                            {% if mapping.suspensionReason %}
+                                <br><small class="muted" data-test="suspension-reason">{{ mapping.suspensionReason|suspension_reason }}</small>
+                            {% endif %}
+                        </td>
+                        <td>
+                            {% if run %}
+                                <span data-test="sync-status" data-sync-status="{{ run.status.value }}">{{ run.status|sync_status }}</span>
+                                <small class="muted">({{ run.trigger|sync_trigger }})</small>
+                                <br><small class="muted">{{ (run.finishedAt ?? run.startedAt ?? run.queuedAt)|date('d/m/Y H:i') }}</small>
+                                <br><small data-test="counters" class="muted">
+                                    vistos {{ run.counters.seen }} · nuevos {{ run.counters.new }} · cambiados {{ run.counters.changed }}
+                                    · sin cambios {{ run.counters.unchanged }} · eliminados {{ run.counters.removed }}
+                                    · omitidos {{ run.counters.skipped }} · duplicados {{ run.counters.duplicates }}
+                                </small>
+                                {% if run.error %}
+                                    <br><small class="alert is-error" data-test="sync-error">{{ run.error|redact_secrets }}</small>
+                                {% endif %}
+                            {% else %}
+                                <span data-test="sync-status">{{ null|sync_status }}</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <small>{{ mapping.files.tracked }} importados
+                                {% if mapping.files.pending %}· {{ mapping.files.pending }} en cola{% endif %}</small>
+                            {% set issues = mapping.files.failed + mapping.files.duplicate + mapping.files.skipped %}
+                            <br><button type="button" class="button is-small is-secondary" data-test="toggle-files"
+                                        data-action="live#action" data-live-action-param="toggle" data-live-mapping-id-param="{{ mapping.id }}"
+                                        aria-expanded="{{ expanded == mapping.id ? 'true' : 'false' }}">
+                                {{ issues }} con incidencias
+                            </button>
+                        </td>
+                        <td>
+                            <div class="actions">
+                                {% if mapping.status.value == 'active' and not mapping.syncing %}
+                                    {{ _self.action(mapping, 'sync', 'Sincronizar ahora') }}
+                                {% endif %}
+                                {% if mapping.status.value == 'active' %}
+                                    {{ _self.action(mapping, 'pause', 'Pausar') }}
+                                {% elseif mapping.status.value == 'paused' %}
+                                    {{ _self.action(mapping, 'resume', 'Reanudar') }}
+                                {% endif %}
+                                {% if mapping.status.value == 'suspended' or mapping.ownerId != this.currentUserId %}
+                                    {{ _self.action(mapping, 'adopt', 'Asumir vinculación') }}
+                                {% endif %}
+                                <details class="confirm" data-test="unlink">
+                                    <summary class="button is-small is-secondary">Desvincular</summary>
+                                    <form method="post" action="{{ path('source_action', {id: mapping.id, action: 'unlink'}) }}">
+                                        <p class="alert is-error">
+                                            Se borrarán los {{ mapping.files.tracked }} documentos importados de esta carpeta,
+                                            con sus fragmentos indexados. Los archivos de Drive no se tocan.
+                                        </p>
+                                        <input type="hidden" name="_token" value="{{ csrf_token('source-unlink-' ~ mapping.id) }}">
+                                        <button type="submit" class="button is-small" data-test="action-unlink">Desvincular y borrar documentos</button>
+                                    </form>
+                                </details>
+                            </div>
+                        </td>
+                    </tr>
+                    {% if expanded == mapping.id %}
+                        {% set files = computed.files %}
+                        <tr data-test="files-panel">
+                            <td colspan="7">
+                                <div class="toolbar">
+                                    <select data-model="filter" aria-label="Archivos que mostrar">
+                                        {% for value, label in this.filterOptions %}
+                                            <option value="{{ value }}" {{ value == filter ? 'selected' }}>{{ label }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                {% if files.items is empty %}
+                                    <p class="empty">No hay archivos que mostrar.</p>
+                                {% else %}
+                                    <table class="table">
+                                        <thead><tr><th>Archivo</th><th>Estado</th><th>Motivo</th><th>Visto</th></tr></thead>
+                                        <tbody>
+                                            {% for file in files.items %}
+                                                <tr data-test="file-row" data-status="{{ file.status.value }}">
+                                                    <td><a href="{{ remote_document_url('google_drive', file.externalId) }}" target="_blank" rel="noopener noreferrer">{{ file.remoteName }} ↗</a></td>
+                                                    <td>{{ file.status|tracked_status }}</td>
+                                                    <td><small class="muted" data-test="file-detail">{{ file.detail ? file.detail|redact_secrets : '—' }}</small></td>
+                                                    <td><small>{{ file.lastSeenAt|date('d/m/Y H:i') }}</small></td>
+                                                </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                    <nav class="pagination" aria-label="Paginación de archivos">
+                                        <span data-test="files-total">{{ files.total }} archivos · página {{ files.page }} de {{ files.pageCount }}</span>
+                                        {% if files.page > 1 %}
+                                            <button type="button" class="button is-small is-secondary" data-action="live#action"
+                                                    data-live-action-param="goToFilesPage" data-live-page-param="{{ files.page - 1 }}">Anterior</button>
+                                        {% endif %}
+                                        {% if files.page < files.pageCount %}
+                                            <button type="button" class="button is-small is-secondary" data-action="live#action"
+                                                    data-live-action-param="goToFilesPage" data-live-page-param="{{ files.page + 1 }}">Siguiente</button>
+                                        {% endif %}
+                                    </nav>
+                                {% endif %}
+                            </td>
+                        </tr>
+                    {% endif %}
+                {% endfor %}
+            </tbody>
+        </table>
+    {% endif %}
+</div>
+
+{% macro action(mapping, action, label) %}
+    <form method="post" action="{{ path('source_action', {id: mapping.id, action: action}) }}">
+        <input type="hidden" name="_token" value="{{ csrf_token('source-' ~ action ~ '-' ~ mapping.id) }}">
+        <button type="submit" class="button is-small is-secondary" data-test="action-{{ action }}">{{ label }}</button>
+    </form>
+{% endmacro %}

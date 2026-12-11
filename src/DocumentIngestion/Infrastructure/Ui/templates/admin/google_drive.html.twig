@@ -1,0 +1,76 @@
+{% extends 'admin/base.html.twig' %}
+
+{% block title %}Google Drive · Administración · Kerno{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Google Drive</h1>
+</div>
+
+{% if error %}
+    <p class="alert is-error" role="alert" data-test="error">{{ error }}</p>
+{% endif %}
+
+<div class="panels">
+    {% for connection in connections %}
+        <section class="panel" data-test="connection" data-status="{{ connection.status.value }}">
+            <h2>{{ connection.name }}</h2>
+            <dl class="details">
+                <dt>Cuenta de servicio</dt>
+                <dd data-controller="clipboard" data-clipboard-text-value="{{ connection.principalEmail }}">
+                    <code data-test="principal-email">{{ connection.principalEmail }}</code>
+                    <button type="button" class="button is-small is-secondary" data-action="clipboard#copy" data-test="copy-email">Copiar</button>
+                    <span class="muted" data-clipboard-target="status" aria-live="polite"></span>
+                    <br><small class="muted">Comparte cada carpeta de Drive (Mi unidad o unidad compartida) con este email, con permiso de lector, antes de vincularla.</small>
+                </dd>
+                <dt>Estado</dt>
+                <dd data-test="connection-status"><span class="tag{{ connection.status.value == 'active' ? '' : ' is-muted' }}">{{ connection.status|connection_status }}</span></dd>
+                <dt>Última verificación</dt>
+                <dd>{{ connection.lastCheckedAt|date('d/m/Y H:i') }}</dd>
+                {% if connection.lastError %}
+                    <dt>Último error</dt>
+                    <dd class="muted" data-test="connection-error">{{ connection.lastError|redact_secrets }}</dd>
+                {% endif %}
+                <dt>Carpetas vinculadas</dt>
+                <dd>{{ connection.mappingCount }}</dd>
+                <dt>Alta</dt>
+                <dd>{{ connection.creatorName }}, {{ connection.createdAt|date('d/m/Y H:i') }}</dd>
+            </dl>
+            <form method="post" action="{{ path('admin_integrations_google_drive_verify', {id: connection.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('google-drive-verify-' ~ connection.id) }}">
+                <button type="submit" class="button is-secondary" data-test="verify">Probar conexión</button>
+            </form>
+        </section>
+    {% else %}
+        <p class="empty" data-test="no-connection">Todavía no hay ninguna cuenta de servicio de Google configurada.</p>
+    {% endfor %}
+
+    <section class="panel">
+        <h2>{{ connections is empty ? 'Configurar la conexión' : 'Añadir otra cuenta de servicio' }}</h2>
+        <p class="muted">
+            Sube la clave JSON que descargaste de Google Cloud o pega su contenido. Se valida y se guarda cifrada;
+            después no se puede volver a ver ni descargar.
+        </p>
+        <form method="post" enctype="multipart/form-data" class="form" autocomplete="off" data-turbo="false"
+              action="{{ path('admin_integrations_google_drive_register') }}" data-test="register-form">
+            <input type="hidden" name="_token" value="{{ csrf_token('google-drive-connection') }}">
+            <div>
+                <label for="connection-name">Nombre</label>
+                <input type="text" id="connection-name" name="name" maxlength="100" placeholder="Google Drive">
+            </div>
+            <div>
+                <label for="credentials-file">Archivo JSON de la cuenta de servicio</label>
+                <input type="file" id="credentials-file" name="credentials_file" accept="application/json,.json">
+            </div>
+            <div>
+                <label for="credentials-json">o pega el contenido del JSON</label>
+                <textarea id="credentials-json" name="credentials_json" rows="6" spellcheck="false" autocomplete="off"
+                          style="width: 100%; font-family: ui-monospace, monospace;"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="button" data-test="register">Guardar y comprobar</button>
+            </div>
+        </form>
+    </section>
+</div>
+{% endblock %}

@@ -22,8 +22,18 @@ final class RemoteImportFailureListenerTest extends SourceApplicationTestCase
     {
         $message = $this->pendingImport();
         $error = RemoteSourceUnavailable::because('HTTP 503 con Authorization: Bearer ya29.secreto-del-token y {"private_key":"-----BEGIN PRIVATE KEY-----abc"}');
+        $log = self::logFile();
+        clearstatcache();
+        $offset = is_file($log) ? (int) filesize($log) : 0;
 
         $this->fail_($message, $error, willRetry: false, retries: 5);
+
+        // Messenger registra el fallo definitivo (CRITICAL) con el mensaje de
+        // la excepción: SecretRedactingProcessor lo sanea antes de escribirlo.
+        $written = (string) file_get_contents($log, offset: $offset);
+        self::assertStringContainsString('ImportRemoteFile', $written);
+        self::assertStringNotContainsString('ya29.secreto-del-token', $written);
+        self::assertStringNotContainsString('BEGIN PRIVATE KEY', $written);
 
         self::assertSame('import_failed', $this->trackedStatus('1Oferta'));
         $detail = (string) ($this->tracked('1Oferta')['detail'] ?? '');
@@ -50,6 +60,13 @@ final class RemoteImportFailureListenerTest extends SourceApplicationTestCase
         $this->fail_($message, RemoteSourceUnavailable::because('HTTP 503'), willRetry: false, retries: 5);
 
         self::assertSame('tracked', $this->trackedStatus('1Oferta'));
+    }
+
+    private static function logFile(): string
+    {
+        $kernel = self::$kernel ?? throw new \LogicException('Kernel no arrancado.');
+
+        return $kernel->getLogDir().'/'.$kernel->getEnvironment().'.log';
     }
 
     private function pendingImport(): ImportRemoteFile

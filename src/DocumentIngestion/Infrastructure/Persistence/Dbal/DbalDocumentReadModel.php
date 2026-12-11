@@ -28,7 +28,8 @@ final readonly class DbalDocumentReadModel implements DocumentReadModel
         SELECT d.id, d.department_id, dep.code AS department_code, dep.name AS department_name,
                d.original_filename, d.format, d.size_bytes, d.content_hash_sha256, d.status, d.failure_reason, d.failure_detail,
                d.attempts, d.generation, d.page_count, d.chunk_count, d.embedding_model,
-               d.uploaded_by, u.full_name AS uploader_name, d.uploaded_at, d.last_indexed_at, d.updated_at
+               d.uploaded_by, u.full_name AS uploader_name, d.uploaded_at, d.last_indexed_at, d.updated_at,
+               d.source, d.external_id
         FROM documents d
         JOIN departments dep ON dep.id = d.department_id
         JOIN users u ON u.id = d.uploaded_by
@@ -141,6 +142,8 @@ final readonly class DbalDocumentReadModel implements DocumentReadModel
             DbalRow::utc($row['uploaded_at']),
             DbalRow::nullableUtc($row['last_indexed_at']),
             DbalRow::utc($row['updated_at']),
+            DbalRow::string($row['source']),
+            DbalRow::nullableString($row['external_id']),
         );
     }
 }

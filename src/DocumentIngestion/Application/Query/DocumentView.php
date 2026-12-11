@@ -30,7 +30,17 @@ final readonly class DocumentView
         public \DateTimeImmutable $uploadedAt,
         public ?\DateTimeImmutable $lastIndexedAt,
         public \DateTimeImmutable $updatedAt,
+        public string $source = 'upload',
+        public ?string $externalId = null,
     ) {
+    }
+
+    /**
+     * Importado de una carpeta vinculada: se gestiona desde allí (D25).
+     */
+    public function isRemote(): bool
+    {
+        return 'upload' !== $this->source;
     }
 
     public function isInProgress(): bool

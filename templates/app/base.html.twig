@@ -10,6 +10,9 @@
         {% set route = app.request.attributes.get('_route', '') %}
         <nav class="admin-nav" aria-label="Principal">
             <a href="{{ path('document_index') }}" data-test="nav-documents"{% if route starts with 'document_' %} aria-current="page"{% endif %}>Documentos</a>
+            {% if is_granted('ROLE_MANAGER') %}
+                <a href="{{ path('source_index') }}" data-test="nav-sources"{% if route starts with 'source_' %} aria-current="page"{% endif %}>Carpetas vinculadas</a>
+            {% endif %}
             {% if is_granted('ROLE_ADMIN') %}
                 <a href="{{ path('admin_dashboard') }}">Administración</a>
             {% endif %}

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\DocumentIngestion\Application\Source;
 
+use App\DocumentIngestion\Application\Command\DeleteDocument;
 use App\DocumentIngestion\Application\Event\FolderLinked;
 use App\DocumentIngestion\Application\Event\FolderMappingChanged;
 use App\DocumentIngestion\Application\Event\FolderMappingSuspended;
@@ -21,6 +22,7 @@ use App\DocumentIngestion\Application\Source\ResumeMapping;
 use App\DocumentIngestion\Application\Source\SyncDueMappings;
 use App\DocumentIngestion\Application\Source\UnlinkFolder;
 use App\DocumentIngestion\Application\Source\VerifySourceConnection;
+use App\DocumentIngestion\Domain\Document\Exception\DocumentManagedAtSource;
 use App\DocumentIngestion\Domain\Source\Exception\FolderAlreadyLinked;
 use App\DocumentIngestion\Domain\Source\Exception\FolderMappingNotFound;
 use App\DocumentIngestion\Domain\Source\Exception\InactiveSourceConnection;
@@ -376,4 +378,26 @@ final class ManageSourcesTest extends SourceApplicationTestCase
         /** @var list<string> $result */
         return $result;
     }
+
+    /**
+     * D25: un documento importado se gestiona desde su carpeta. Borrarlo a
+     * mano lo volvería a importar en la siguiente sincronización.
+     */
+    public function testADocumentImportedFromDriveCannotBeDeletedByHand(): void
+    {
+        $this->put('1Oferta', 'Oferta.pdf', self::pdf('oferta'));
+        $this->sync();
+        $documentId = $this->documentIdOf('1Oferta');
+
+        try {
+            $this->dispatch(new DeleteDocument($this->contextOf(self::COMMERCIAL_MANAGER), $documentId));
+            self::fail('Se esperaba DocumentManagedAtSource.');
+        } catch (DocumentManagedAtSource $e) {
+            self::assertStringContainsString('carpeta vinculada', $e->getMessage());
+        }
+
+        self::assertSame('pending', $this->documentOf('1Oferta')['status'] ?? null);
+        self::assertSame('tracked', $this->trackedStatus('1Oferta'));
+    }
+
 }

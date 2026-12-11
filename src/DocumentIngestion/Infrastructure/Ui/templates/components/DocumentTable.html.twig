@@ -24,12 +24,19 @@
     {% else %}
         <table class="table">
             <thead>
-                <tr><th>Archivo</th><th>Departamento</th><th>Formato</th><th>Tamaño</th><th>Estado</th><th>Fragmentos</th><th>Subido</th></tr>
+                <tr><th>Archivo</th><th>Origen</th><th>Departamento</th><th>Formato</th><th>Tamaño</th><th>Estado</th><th>Fragmentos</th><th>Subido</th></tr>
             </thead>
             <tbody>
                 {% for document in result.items %}
                     <tr data-test="document-row" data-status="{{ document.status.value }}">
                         <td><a href="{{ path('document_show', {id: document.id}) }}">{{ document.fileName }}</a></td>
+                        <td>
+                            <span class="tag{{ document.remote ? '' : ' is-muted' }}" data-test="source" data-source="{{ document.source }}">{{ document.source|document_source }}</span>
+                            {% set remote_url = remote_document_url(document.source, document.externalId) %}
+                            {% if remote_url %}
+                                <a href="{{ remote_url }}" target="_blank" rel="noopener noreferrer" data-test="remote-link" title="Abrir el original en {{ document.source|document_source }}">Abrir ↗</a>
+                            {% endif %}
+                        </td>
                         <td><span class="tag" title="{{ document.departmentName }}">{{ document.departmentCode }}</span></td>
                         <td>{{ document.format|upper }}</td>
                         <td>{{ document.sizeBytes|document_size }}</td>
