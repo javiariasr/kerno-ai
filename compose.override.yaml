@@ -26,3 +26,16 @@ services:
       # Datos y configuración de Caddy en rutas con permiso para ese usuario
       XDG_DATA_HOME: /tmp/caddy/data
       XDG_CONFIG_HOME: /tmp/caddy/config
+
+  # Versiones fijas (etiqueta + digest) para que los tests de los adaptadores y
+  # las fixtures de tests/Fixtures/Docling correspondan a lo que se ejecuta.
+  # Para actualizar: cambiar la etiqueta y el digest, y volver a grabar las
+  # fixtures con tests/Fixtures/Docling/record.sh.
+  db:
+    image: pgvector/pgvector:1.0.0-pg17@sha256:5b07d56d9dff59b4dcfa6bb385f1870c9c4a2f30389bab4444e8d361e0739061
+
+  ollama:
+    image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+
+  docling:
+    image: quay.io/docling-project/docling-serve:v1.42.0@sha256:e96f2c3dee00ef6542859b85174a2640c17fd893b84d502c66e91ba699549416
