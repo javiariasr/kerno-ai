@@ -1,13 +1,13 @@
 # Kerno AI
 
-Kerno AI es un asistente de conocimiento para pymes que se instala en la propia empresa. Lee la documentación interna (PDF, Word, Excel), la indexa y permite a los empleados hacer preguntas sobre ella en lenguaje natural, con respuestas que citan el documento y la página de origen. Más adelante también redactará presupuestos y propuestas comerciales a partir de ese conocimiento.
+Kerno AI es un asistente de conocimiento para pymes que se instala en la propia empresa. Lee la documentación interna (PDF, Word, Excel, PowerPoint), la indexa y permite a los empleados hacer preguntas sobre ella en lenguaje natural, con respuestas que citan el documento y la página de origen. Más adelante también redactará presupuestos y propuestas comerciales a partir de ese conocimiento.
 
 Dos principios guían el diseño:
 
 - **Todo se ejecuta en local.** Los modelos de lenguaje (Ollama) y la extracción de documentos (Docling) corren en contenedores propios. Ningún documento sale de la empresa.
 - **Cada empleado solo ve lo de sus departamentos.** Un comercial no puede obtener, ni siquiera a través de la IA, información de un departamento al que no pertenece. Esta regla se aplica en la base de datos, no en la interfaz.
 
-El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0 y 1.
+El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0, 1 y 2A.
 
 ## Índice
 
@@ -16,6 +16,7 @@ El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este docu
 - [Puesta en marcha](#puesta-en-marcha)
 - [Hito 0: cimientos y guardarraíles](#hito-0-cimientos-y-guardarraíles)
 - [Hito 1: identidad, departamentos y auditoría](#hito-1-identidad-departamentos-y-auditoría)
+- [Hito 2A: ingesta documental, extracción y chunking semántico](#hito-2a-ingesta-documental-extracción-y-chunking-semántico)
 - [Calidad y tests](#calidad-y-tests)
 - [Hoja de ruta](#hoja-de-ruta)
 
@@ -25,12 +26,14 @@ El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este docu
 |---|---|---|
 | Lenguaje y framework | PHP 8.4, Symfony 8.2 | Toda la aplicación |
 | Servidor web | FrankenPHP en modo worker | Mantiene Symfony en memoria entre peticiones; preparado para respuestas en streaming (SSE) |
-| Base de datos | PostgreSQL 17 con `pgvector` | Datos de negocio y, desde el Hito 2, vectores para la búsqueda semántica |
-| IA local | Ollama | Modelos de lenguaje y embeddings |
-| Extracción documental | Docling | Convierte PDF, DOCX y XLSX en texto estructurado |
+| Base de datos | PostgreSQL 17 con `pgvector` | Datos de negocio y, desde el Hito 2A, los fragmentos de los documentos con su vector y su índice de texto |
+| IA local | Ollama | Modelos de lenguaje y embeddings (`nomic-embed-text`, 768 dimensiones) |
+| Extracción documental | Docling (`docling-serve`) | Convierte PDF, DOCX, XLSX y PPTX en texto estructurado, con OCR para los PDF escaneados |
 | Interfaz | Twig, Symfony UX (Turbo, Stimulus, Live Components) | Pantallas reactivas sin un frontend aparte |
-| Mensajería | Symfony Messenger | Buses de comandos, consultas y eventos; colas asíncronas en hitos posteriores |
+| Mensajería | Symfony Messenger | Buses de comandos, consultas y eventos; cola asíncrona `async_ingestion` para procesar documentos |
 | Calidad | PHPStan nivel 8, Deptrac, PHPUnit | Tipado estricto, fronteras de arquitectura y tests |
+
+Las imágenes de PostgreSQL, Ollama y Docling se fijan por etiqueta y digest en [compose.override.yaml](compose.override.yaml) (pgvector `1.0.0-pg17`, Ollama `0.40.21`, docling-serve `v1.42.0`), para que lo que se prueba sea lo que se ejecuta.
 
 ## Arquitectura
 
@@ -42,7 +45,7 @@ La aplicación es un solo despliegue, pero el código está dividido en **módul
 |---|---|---|
 | `src/IdentityAccess` | Usuarios, roles, departamentos y contexto de seguridad | Hito 1 |
 | `src/AuditCompliance` | Registro inmutable de acciones | Hito 1 |
-| `src/DocumentIngestion` | Lectura de fuentes (Drive, SharePoint, SMB), extracción y troceado | Hito 2 |
+| `src/DocumentIngestion` | Lectura de fuentes (Drive, SharePoint, SMB), extracción y troceado | Hito 2A (subida manual); fuentes externas en el 2B |
 | `src/KnowledgeRetrieval` | Búsqueda híbrida vectorial y de texto, RAG y chat | Hito 3 |
 | `src/ProposalGenerator` | Presupuestos y propuestas | Hito 4 |
 | `src/Shared` | Solo primitivas genéricas: identificadores, reloj, interfaces de los buses, health checks | Transversal |
@@ -71,21 +74,23 @@ La persistencia del dominio se mapea en XML dentro de `Infrastructure/Persistenc
 Un módulo nunca importa el `Domain` ni la `Infrastructure` de otro. Solo puede usar la capa `Application` de los módulos permitidos (sus comandos, consultas, vistas y eventos públicos):
 
 ```
-DocumentIngestion, KnowledgeRetrieval, AuditCompliance  →  IdentityAccess
-ProposalGenerator                                       →  IdentityAccess, KnowledgeRetrieval
+DocumentIngestion, KnowledgeRetrieval  →  IdentityAccess
+AuditCompliance                        →  IdentityAccess, DocumentIngestion
+ProposalGenerator                      →  IdentityAccess, KnowledgeRetrieval
 ```
 
-Por ejemplo, `AuditCompliance` no consulta las tablas de usuarios: escucha los eventos que publica `IdentityAccess` (`UserRegistered`, `UserDepartmentsReassigned`…) y los registra.
+Por ejemplo, `AuditCompliance` no consulta las tablas de usuarios ni de documentos: escucha los eventos que publican `IdentityAccess` (`UserRegistered`, `UserDepartmentsReassigned`…) y `DocumentIngestion` (`DocumentUploaded`, `DocumentIndexed`…) y los registra.
 
 ### Buses de mensajes
 
-Toda operación pasa por uno de tres buses de Symfony Messenger, accesibles a través de interfaces propias de `Shared`:
+Toda operación pasa por uno de los buses de Symfony Messenger. Los tres primeros se usan a través de interfaces propias de `Shared`:
 
 | Bus | Interfaz | Uso |
 |---|---|---|
 | `command.bus` | `CommandBus` | Operaciones que cambian el estado. Cada comando se ejecuta dentro de una transacción de base de datos |
 | `query.bus` | `QueryBus` | Lecturas. Devuelven vistas (DTO `readonly`), nunca entidades |
 | `event.bus` | `EventBus` | Eventos de integración entre módulos |
+| `ingestion.bus` | `DocumentProcessingQueue` | Procesamiento asíncrono de documentos (Hito 2A). Sin transacción global: Docling y Ollama pueden tardar minutos, así que el handler abre transacciones cortas |
 
 ### Regla de seguridad: aislamiento por departamento
 
@@ -108,7 +113,7 @@ Las reglas anteriores no dependen de la disciplina de quien escribe el código:
 Requisitos: Docker con Docker Compose. PHP no hace falta en el equipo: todos los comandos se ejecutan dentro del contenedor `app`.
 
 ```bash
-# 1. Levantar los servicios (app, db, ollama, docling)
+# 1. Levantar los servicios (app, worker, db, ollama, docling)
 docker compose up -d --build
 
 # 2. Instalar dependencias
@@ -122,6 +127,9 @@ docker compose exec app php bin/console doctrine:migrations:migrate --no-interac
 
 # 5. Crear el administrador inicial (pide los datos que falten; la contraseña, sin mostrarla)
 docker compose exec app php bin/console kerno:identity:create-admin
+
+# 6. Descargar el modelo de embeddings que usa la ingesta
+docker compose exec ollama ollama pull nomic-embed-text
 ```
 
 Después:
@@ -129,9 +137,10 @@ Después:
 - `http://localhost:8080/login`: inicio de sesión.
 - `http://localhost:8080/admin`: administración de usuarios y departamentos (solo `ROLE_ADMIN`).
 - `http://localhost:8080/cuenta`: contexto de seguridad del usuario conectado.
-- `http://localhost:8080/health`: estado de PostgreSQL y Ollama en JSON.
+- `http://localhost:8080/documents`: documentos de los departamentos del usuario.
+- `http://localhost:8080/health`: estado de PostgreSQL, Ollama y Docling en JSON.
 
-En desarrollo, el worker de FrankenPHP se reinicia solo al cambiar `src/`, `config/`, `.env*` o `composer.lock` (ver [compose.override.yaml](compose.override.yaml)).
+En desarrollo, el worker de FrankenPHP se reinicia solo al cambiar `src/`, `config/`, `.env*` o `composer.lock` (ver [compose.override.yaml](compose.override.yaml)). El contenedor `worker`, que procesa los documentos, no recarga el código: tras cambiar `src/` o `config/` hay que ejecutar `docker compose restart worker`.
 
 ### Variables de entorno
 
@@ -154,10 +163,11 @@ Objetivo: un entorno reproducible y unas reglas de arquitectura que se comprueba
 - **Endpoint `GET /health`** en `Shared`. Ejecuta todas las comprobaciones registradas (`HealthCheckInterface`) y responde 200 si todo está bien o 503 si algo falla:
   - PostgreSQL: conexión, versión y extensión `vector`, que crea si no existe.
   - Ollama: conexión y número de modelos descargados.
+  - Docling: conexión y versiones de `docling-serve` y `docling` (añadida en el Hito 2A).
 
 **Partes de la especificación aún sin implementar:**
 
-- Comprobación de Docling y del estado de los workers de Messenger en `/health`.
+- Comprobación del estado de los workers de Messenger en `/health`.
 - Comando `app:system:init` (migraciones, extensión `vector` y descarga de modelos base).
 - Formateador de código (PHP-CS-Fixer o Pint) y plantilla `.env.example`.
 - En `compose.yaml`, la base de datos, Ollama y Docling publican sus puertos en el host para facilitar el desarrollo. La especificación pide que solo `app` sea accesible desde fuera.
@@ -238,6 +248,105 @@ Modelo en PHP puro, con tests unitarios:
   3. El cambio queda en `audit_logs` con el actor, su foto de departamentos y el antes y el después, y la fila no se puede modificar.
   4. Un usuario y un manager reciben `403` en todas las rutas de administración, y sus intentos de operar no cambian nada.
 
+## Hito 2A: ingesta documental, extracción y chunking semántico
+
+Objetivo: que un responsable suba documentos de su departamento y queden extraídos, troceados por su estructura e indexados con vectores y texto, listos para la búsqueda del Hito 3. Especificación: [docs/hitos/hito_2_pipeline_de_ingesta_documental.md](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). El Hito 2 se divide en dos partes: el 2A usa la subida manual como única fuente, y el 2B añadirá los conectores de Google Drive y SharePoint.
+
+Se desarrolló en ocho pasos, más uno previo que fijó las versiones de los servicios y grabó respuestas reales de Docling como fixtures (`tests/Fixtures/Docling`). Cada paso tiene su commit y PHPStan, Deptrac y los tests en verde.
+
+### 1. Preparación
+
+- `TransactionRunner` en `Shared`: transacción explícita para el procesamiento asíncrono, que no pasa por `command.bus`.
+- `AuditCompliance` puede depender de la capa `Application` de `DocumentIngestion`, para auditar sus eventos.
+- Configuración en `.env`: tiempos de Docling, modelo, dimensiones y lote de embeddings, y raíz del almacenamiento (`DOCUMENT_STORAGE_DIR`).
+
+### 2. Dominio de `DocumentIngestion` y `StructuralChunker`
+
+- **`Document`**: agregado con la máquina de estados `pending → extracting → embedding → indexed`, `failed` con su motivo (`FailureReason`), reprocesado hacia `pending` con una nueva *generación* y borrado lógico. Acepta PDF, DOCX, XLSX y PPTX de hasta 50 MB.
+- Value objects como `ContentHash` (SHA-256), `FileName` saneado y `StorageKey`, construida solo con identificadores para que un nombre de archivo no pueda elegir la ruta.
+- **Puertos**: `DocumentRepository`, `DocumentStorage`, `DocumentExtractor`, `EmbeddingGenerator`, `TokenCounter` y `ChunkIndex`. Sus excepciones distinguen los fallos permanentes (un archivo cifrado) de los transitorios (un servicio que no responde).
+- **`StructuralChunker`** trocea siguiendo la estructura del documento:
+  - Un fragmento nunca mezcla secciones; la ruta de encabezados viaja en `section_path`.
+  - Dentro de cada sección acumula bloques hasta unos 650 tokens, sin pasar de 800.
+  - Una tabla nunca se corta a mitad de fila: si no cabe, se parte en grupos de filas y cada grupo repite la cabecera.
+  - Cada fragmento empieza con las últimas frases completas del anterior de la misma sección (un 12 % de solape).
+
+### 3. Persistencia
+
+- Tabla `documents` con `CHECK` sobre estados, formatos, hash y contadores, y un índice único parcial por departamento y hash que impide duplicados.
+- Tabla `document_chunks`, fuera del ORM:
+  - `embedding vector(768)` con índice HNSW de coseno.
+  - `content_tsv`, un `tsvector` generado en castellano: `section_path` con peso A y el contenido con peso B, e índice GIN.
+  - Metadatos de cita (archivo, formato y sección) y páginas de inicio y fin.
+  - `department_id` en cada fragmento. Una clave foránea compuesta obliga a que coincida con el del documento, porque es la columna por la que se pre-filtrará la búsqueda vectorial.
+- Los fragmentos de un documento se sustituyen de forma atómica: reprocesar no deja fragmentos de la versión anterior.
+- Las consultas (`DocumentReadModel`) filtran en SQL por los departamentos del `SecurityContext`.
+
+### 4. Adaptadores
+
+- **`LocalDocumentStorage`**:
+  - Guarda cada archivo en `{departamento}/{documento}/original.{ext}`.
+  - Escribe de forma atómica y con permisos restringidos.
+  - Rechaza cualquier ruta que, resuelta, salga de la carpeta del departamento (por ejemplo, a través de enlaces simbólicos).
+- **`DoclingHttpExtractor`** usa la API asíncrona de `docling-serve`:
+  - Envía el archivo en streaming y consulta el estado hasta `DOCLING_CONVERSION_TIMEOUT` (15 minutos por defecto).
+  - `DoclingDocumentMapper` convierte la respuesta en elementos con su página, nivel de sección y tablas. Para ello conserva el orden de lectura, las hojas de los XLSX y los títulos de diapositiva de los PPTX.
+- **`OllamaEmbeddingGenerator`**:
+  - Pide los vectores a `/api/embed` por lotes, con `nomic-embed-text`.
+  - Rechaza la respuesta si un vector no tiene las dimensiones esperadas.
+- `ApproximateTokenCounter` estima 3 caracteres por token, valor medido con `nomic-embed-text` sobre texto en castellano.
+- `GET /health` comprueba también Docling.
+- Los tests contra los contenedores reales forman el grupo `external`, que se excluye por defecto.
+
+### 5. Casos de uso
+
+- **`UploadDocument`**, **`ReprocessDocument`** y **`DeleteDocument`** en `command.bus`. Exigen `ROLE_MANAGER` y pertenecer al departamento del documento. Un documento de otro departamento se trata como inexistente, también para un administrador.
+- La subida:
+  - Decide el formato por el tipo MIME que el servidor detecta en el contenido, no por el que declara el navegador.
+  - Calcula el SHA-256 y rechaza un archivo que ya exista en el mismo departamento. En otro departamento es una copia independiente.
+  - Guarda el original y deja en cola un mensaje `ProcessDocument` con la generación del documento.
+- **`ProcessDocument`** (en `ingestion.bus`) extrae, trocea, pide los embeddings y guarda los fragmentos:
+  - Trabaja en transacciones cortas.
+  - Reconstruye el `SecurityContext` de quien pidió el procesamiento con sus departamentos de ese momento.
+  - Si un reintento llega tras una extracción correcta, reutiliza el resultado guardado de esa generación.
+  - Descarta los mensajes repetidos, los de una generación anterior y los de documentos borrados.
+- Consultas `ListDocuments` y `GetDocument`.
+- Eventos `DocumentUploaded`, `DocumentIndexed`, `DocumentIngestionFailed`, `DocumentReprocessRequested` y `DocumentDeleted`.
+
+### 6. Cola asíncrona y worker
+
+- Transporte `async_ingestion` (Doctrine) para `ProcessDocument`, con tres reintentos a los 30 segundos, 2 minutos y 8 minutos. Un fallo permanente no se reintenta.
+- `IngestionFailureListener`: cuando un mensaje agota los reintentos, marca el documento como `failed` con el motivo original (`timeout` o `service_unavailable`) sin detener el worker.
+- Servicio `worker` en [compose.override.yaml](compose.override.yaml): ejecuta `messenger:consume async_ingestion` y se reinicia cada hora o al pasar de 256 MB.
+
+### 7. Auditoría de la ingesta
+
+- Cinco nuevos tipos de acción en `audit_logs`: `DOCUMENT_UPLOADED`, `DOCUMENT_INDEXED`, `DOCUMENT_INGESTION_FAILED`, `DOCUMENT_REPROCESS_REQUESTED` y `DOCUMENT_DELETED`.
+- Cada fila lleva el documento, el actor con su foto de departamentos y metadatos autocontenidos, como el nombre de archivo, el estado anterior o el número de fragmentos borrados.
+- Como en el Hito 1, la fila se escribe en la misma transacción que el cambio: sin registro de auditoría, el indexado no se confirma.
+
+### 8. Interfaz `/documents` y comando de reprocesado
+
+- **`/documents`** (`ROLE_USER`):
+  - **Listado**: solo con los documentos de los departamentos del usuario, filtrable por departamento y estado. Es un Live Component que se vuelve a pintar cada 3 segundos (`data-poll`) solo mientras algún documento visible está en cola o procesándose.
+  - **Ficha**: estado, progreso o motivo del fallo, formato, hash, tamaño, páginas, fragmentos y modelo.
+  - **Descarga del original**: en streaming.
+- **Subida** de varios archivos a la vez (solo `ROLE_MANAGER`):
+  - El selector se limita a los departamentos activos del usuario.
+  - Un archivo cuyo contenido no es PDF, DOCX, XLSX ni PPTX se rechaza aunque la extensión lo parezca.
+  - Un duplicado enlaza al documento existente.
+  - PHP admite subidas de hasta 55 MB ([docker/php/uploads.ini](docker/php/uploads.ini)).
+- Reprocesar y borrar exigen `ROLE_MANAGER` y token CSRF. Un documento de otro departamento responde `404` en todas las rutas, también a un administrador.
+- **`kerno:documents:reprocess`** vuelve a poner en cola documentos fallidos (`--status=failed`) o atascados (`--stuck`: en extracción o embeddings sin cambios desde hace más de `--stuck-minutes`, 15 por defecto). Admite `--department` y `--dry-run`.
+  - Actúa en nombre de un responsable (`--as`) y solo sobre sus departamentos, así que el reprocesado queda auditado con una persona real.
+- **`Hito2AAcceptanceTest`** recorre el hito de principio a fin sobre PostgreSQL:
+  - Subida de los cuatro formatos y procesamiento con `messenger:consume`.
+  - Fragmentos con su vector, su `tsvector` ponderado y sus metadatos de cita.
+  - Deduplicación dentro del departamento y copia independiente en otro.
+  - Reprocesado tras un fallo sin duplicar fragmentos, y borrado.
+  - Aislamiento frente a un empleado y a un administrador de otro departamento.
+  - Las cinco acciones en `audit_logs`.
+
 ## Calidad y tests
 
 Antes de dar por terminada cualquier tarea, deben pasar las tres comprobaciones:
@@ -260,10 +369,13 @@ Cada test se ejecuta dentro de una transacción que se deshace al terminar (`dam
 | Carpeta | Qué prueba |
 |---|---|
 | `tests/Unit` | Dominio y piezas aisladas, sin base de datos |
-| `tests/Integration` | Casos de uso, repositorios, seguridad, auditoría y consola, con el contenedor de Symfony y PostgreSQL |
-| `tests/Functional` | Peticiones HTTP completas: login, administración, Live Components y criterios de aceptación |
+| `tests/Integration` | Casos de uso, repositorios, seguridad, auditoría, cola de Messenger y consola, con el contenedor de Symfony y PostgreSQL |
+| `tests/Functional` | Peticiones HTTP completas: login, administración, documentos, Live Components y criterios de aceptación |
+| `tests/External` | Adaptadores contra los contenedores reales de Docling y Ollama. Se excluyen por defecto: `bin/phpunit --group external` |
 
-Al cierre del Hito 1 había 237 tests, y PHPStan y Deptrac terminaban sin errores.
+En los demás tests, Docling, Ollama, el almacenamiento y la cola se sustituyen por dobles deterministas de `tests/Support`.
+
+Al cierre del Hito 1 había 237 tests. Al cierre del Hito 2A hay 588 tests, y PHPStan y Deptrac terminan sin errores.
 
 ## Hoja de ruta
 
@@ -271,7 +383,7 @@ Al cierre del Hito 1 había 237 tests, y PHPStan y Deptrac terminaban sin errore
 |---|---|
 | 0 | Cimientos, entorno reproducible y guardarraíles (hecho, con las partes pendientes indicadas arriba) |
 | 1 | Identidad, departamentos, seguridad y auditoría (hecho) |
-| 2 | [Pipeline de ingesta documental](docs/hitos/hito_2_pipeline_de_ingesta_documental.md) desde Google Drive o SharePoint |
+| 2 | [Pipeline de ingesta documental](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). 2A: subida manual, extracción, troceado e indexado (hecho). 2B: conectores de Google Drive y SharePoint con sincronización programada (Scheduler), siguiente paso |
 | 3 | [Motor RAG seguro y chat con citas](docs/hitos/hito_3_motor_rag_seguro_y_chat_streaming_sse.md) en streaming |
 | 4 | [Generador de presupuestos y propuestas](docs/hitos/hito_4_generador_de_presupuestos_y_propuestas.md) |
 | 5 | [Adaptador SMB/NAS y empaquetado para instalar en cliente](docs/hitos/hito_5_adaptador_local_smb_y_empaquetado_appliance.md) |
