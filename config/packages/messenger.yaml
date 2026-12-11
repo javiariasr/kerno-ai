@@ -23,7 +23,13 @@ messenger:
         # Procesamiento de documentos (D7): sin doctrine_transaction, porque
         # las llamadas a Docling y Ollama no deben quedar dentro de una
         # transacción. Los handlers usan TransactionRunner.
+        # El worker es un proceso largo: se comprueba la conexión antes de
+        # cada mensaje y se cierra después, para no arrastrar una conexión
+        # caída o una transacción abierta al siguiente.
         ingestion.bus:
+            middleware:
+                - doctrine_ping_connection
+                - doctrine_close_connection
             unwrap_exceptions: true
 
     transports:
@@ -32,12 +38,32 @@ messenger:
         failed:
             dsn: 'doctrine://default?queue_name=failed'
             sign: true
+        # Procesamiento de documentos. Los reintentos cubren los fallos
+        # transitorios de Docling y Ollama: 3 (el valor por defecto de
+        # max_retries), a los 30 s, 2 min y 8 min. Agotados,
+        # IngestionFailureListener marca el documento como failed y el
+        # mensaje pasa al transporte failed (failure_transport global).
+        async_ingestion:
+            dsn: 'doctrine://default?queue_name=async_ingestion'
+            retry_strategy:
+                delay: 30000
+                multiplier: 4
         # sync: 'sync://'
 
     routing:
         Symfony\Component\Mailer\Messenger\SendEmailMessage: async
         Symfony\Component\Notifier\Message\ChatMessage: async
         Symfony\Component\Notifier\Message\SmsMessage: async
+        App\DocumentIngestion\Application\Command\ProcessDocument: async_ingestion
 
         # Route your messages to the transports
         # 'App\Message\YourMessage': async
+
+when@test:
+    messenger:
+        # serialize=true: el mensaje pasa por el serializador como en
+        # producción. El transporte en memoria respeta el retraso de cada
+        # reintento con el reloj de Symfony, que los tests fijan con mockTime.
+        transports:
+            async_ingestion: 'in-memory://?serialize=true'
+            failed: 'in-memory://?serialize=true'

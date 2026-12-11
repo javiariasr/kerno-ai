@@ -39,3 +39,34 @@ services:
 
   docling:
     image: quay.io/docling-project/docling-serve:v1.42.0@sha256:e96f2c3dee00ef6542859b85174a2640c17fd893b84d502c66e91ba699549416
+
+  # Worker de la ingesta documental (Hito 2): consume async_ingestion. Usa la
+  # misma imagen, el mismo código y el mismo var/ que app, así que lee los
+  # archivos que app guarda en DOCUMENT_STORAGE_DIR (var/storage/documents).
+  # --time-limit y --memory-limit lo reinician cada hora o al crecer en
+  # memoria; restart lo vuelve a levantar. No recarga el código al editarlo:
+  # tras cambiar src/ o config/, `docker compose restart worker`.
+  worker:
+    image: kerno-app:dev
+    container_name: kerno-worker
+    restart: unless-stopped
+    user: "${UID:-1000}:${GID:-1000}"
+    command: ["php", "bin/console", "messenger:consume", "async_ingestion", "--bus=ingestion.bus", "--time-limit=3600", "--memory-limit=256M"]
+    # El HEALTHCHECK de la imagen consulta Caddy, que aquí no se ejecuta: el
+    # contenedor aparecería como unhealthy aunque el worker funcione.
+    healthcheck:
+      disable: true
+    volumes:
+      - .:/app
+    environment:
+      APP_ENV: dev
+      DATABASE_URL: "postgresql://kerno:kerno_secret@db:5432/kerno?serverVersion=17&charset=utf8"
+      OLLAMA_BASE_URL: "http://ollama:11434"
+      DOCLING_BASE_URL: "http://docling:5001"
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_started
+    networks:
+      - kerno-net

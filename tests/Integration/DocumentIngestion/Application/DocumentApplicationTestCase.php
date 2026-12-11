@@ -19,7 +19,9 @@ use App\Tests\Support\DocumentIngestion\FakeDocumentExtractor;
 use App\Tests\Support\DocumentIngestion\FakeEmbeddingGenerator;
 use App\Tests\Support\DocumentIngestion\InMemoryDocumentStorage;
 use App\Tests\Support\DocumentIngestion\RecordingDocumentProcessingQueue;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBusInterface;
+use Symfony\Component\Messenger\Stamp\ReceivedStamp;
 
 /**
  * Casos de uso de DocumentIngestion a través de los buses reales, con
@@ -116,9 +118,20 @@ abstract class DocumentApplicationTestCase extends ApplicationTestCase
         return $path;
     }
 
+    /**
+     * Como lo entrega el worker: ReceivedStamp hace que ingestion.bus lo
+     * maneje aquí en lugar de enviarlo otra vez a async_ingestion. El
+     * pipeline real de Messenger se prueba en IngestionRetryPipelineTest.
+     * Un mensaje recibido no pasa por unwrap_exceptions: se relanza aquí la
+     * excepción del handler, que es la que vería el worker.
+     */
     protected function process(ProcessDocument $message): void
     {
-        $this->ingestionBus->dispatch($message);
+        try {
+            $this->ingestionBus->dispatch($message, [new ReceivedStamp('async_ingestion')]);
+        } catch (HandlerFailedException $e) {
+            throw $e->getWrappedExceptions()[array_key_first($e->getWrappedExceptions())] ?? $e;
+        }
     }
 
     /**
