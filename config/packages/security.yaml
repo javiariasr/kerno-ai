@@ -49,6 +49,9 @@ security:
         # Incluye /admin/_components, la ruta de los Live Components de
         # administración: sin esta regla quedarían fuera de la protección.
         - { path: ^/admin, roles: ROLE_ADMIN }
+        # Incluye /documents/_components (Live Components de documentos). Los
+        # permisos por departamento los comprueba cada caso de uso.
+        - { path: ^/documents, roles: ROLE_USER }
         - { path: ^/, roles: ROLE_USER }
 
 when@test:

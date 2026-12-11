@@ -1,0 +1,21 @@
+{% extends 'app/base.html.twig' %}
+
+{% block title %}Documentos · Kerno{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Documentos</h1>
+    {% if can_upload %}
+        <a class="button" href="{{ path('document_upload') }}" data-test="upload-link">Subir documentos</a>
+    {% endif %}
+</div>
+
+{% for duplicate in app.flashes('duplicate') %}
+    <p class="alert is-error" role="status" data-test="duplicate">
+        {{ duplicate.file_name }} no se ha subido: el departamento ya tiene un documento con el mismo contenido.
+        <a href="{{ path('document_show', {id: duplicate.existing_id}) }}">Ver el documento existente</a>
+    </p>
+{% endfor %}
+
+{{ component('DocumentTable') }}
+{% endblock %}

@@ -1,0 +1,61 @@
+{% set result = computed.documents %}
+<div{{ attributes.defaults(result.hasInProgress ? {'data-poll': 'delay(3000)|$render'} : {}) }}>
+    <div class="toolbar">
+        <input type="search" data-model="debounce(300)|query" value="{{ query }}"
+               placeholder="Buscar por nombre de archivo" aria-label="Buscar documentos">
+        {% if computed.departments|length > 1 %}
+            <select data-model="departmentId" aria-label="Departamento">
+                <option value="">Todos mis departamentos</option>
+                {% for department in computed.departments %}
+                    <option value="{{ department.id }}" {{ department.id == departmentId ? 'selected' }}>{{ department.name }}</option>
+                {% endfor %}
+            </select>
+        {% endif %}
+        <select data-model="status" aria-label="Estado">
+            <option value="">Todos los estados</option>
+            {% for value, label in this.statusOptions %}
+                <option value="{{ value }}" {{ value == status ? 'selected' }}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </div>
+
+    {% if result.items is empty %}
+        <p class="empty" data-test="empty">No hay documentos que mostrar.</p>
+    {% else %}
+        <table class="table">
+            <thead>
+                <tr><th>Archivo</th><th>Departamento</th><th>Formato</th><th>Tamaño</th><th>Estado</th><th>Fragmentos</th><th>Subido</th></tr>
+            </thead>
+            <tbody>
+                {% for document in result.items %}
+                    <tr data-test="document-row" data-status="{{ document.status.value }}">
+                        <td><a href="{{ path('document_show', {id: document.id}) }}">{{ document.fileName }}</a></td>
+                        <td><span class="tag" title="{{ document.departmentName }}">{{ document.departmentCode }}</span></td>
+                        <td>{{ document.format|upper }}</td>
+                        <td>{{ document.sizeBytes|document_size }}</td>
+                        <td>
+                            {{ document.status|document_status }}
+                            {% if document.status.value == 'failed' %}
+                                <small class="muted" title="{{ document.failureDetail }}">{{ document.failureReason|document_failure }}</small>
+                            {% endif %}
+                        </td>
+                        <td>{{ document.chunkCount }}</td>
+                        <td>{{ document.uploadedAt|date('d/m/Y H:i') }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+
+        <nav class="pagination" aria-label="Paginación">
+            <span data-test="total">{{ result.total }} documentos · página {{ result.page }} de {{ result.pageCount }}</span>
+            {% if result.page > 1 %}
+                <button type="button" class="button is-small is-secondary" data-action="live#action"
+                        data-live-action-param="goToPage" data-live-page-param="{{ result.page - 1 }}">Anterior</button>
+            {% endif %}
+            {% if result.page < result.pageCount %}
+                <button type="button" class="button is-small is-secondary" data-action="live#action"
+                        data-live-action-param="goToPage" data-live-page-param="{{ result.page + 1 }}">Siguiente</button>
+            {% endif %}
+        </nav>
+    {% endif %}
+</div>

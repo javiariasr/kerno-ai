@@ -1,0 +1,20 @@
+{% extends 'app/base.html.twig' %}
+
+{% block title %}Subir documentos · Kerno{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1>Subir documentos</h1>
+    <a href="{{ path('document_index') }}">Volver a documentos</a>
+</div>
+
+<p class="muted">Los documentos quedan disponibles solo para el departamento elegido. Tras subirlos se extrae su texto y se indexan; el estado se actualiza en el listado.</p>
+
+{{ form_start(form, {attr: {class: 'form'}}) }}
+    {{ form_row(form.departmentId) }}
+    {{ form_row(form.files) }}
+    <div class="form-actions">
+        <button type="submit" class="button">Subir</button>
+    </div>
+{{ form_end(form) }}
+{% endblock %}

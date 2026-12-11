@@ -4,3 +4,4 @@ twig_component:
     anonymous_template_directory: 'components/'
     defaults:
         App\IdentityAccess\Infrastructure\Ui\Component\: '@IdentityAccess/components/'
+        App\DocumentIngestion\Infrastructure\Ui\Component\: '@DocumentIngestion/components/'

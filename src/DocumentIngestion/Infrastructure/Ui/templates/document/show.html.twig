@@ -1,0 +1,50 @@
+{% extends 'app/base.html.twig' %}
+
+{% block title %}{{ document.fileName }} · Kerno{% endblock %}
+
+{% block content %}
+<div class="page-header">
+    <h1 data-test="file-name">{{ document.fileName }}</h1>
+    <a href="{{ path('document_index') }}">Volver a documentos</a>
+</div>
+
+{% if document.inProgress %}
+    <p class="alert" role="status" data-test="progress">{{ document.status|document_status }}… El estado se actualiza en el listado.</p>
+{% elseif document.status.value == 'failed' %}
+    <div class="alert is-error" role="status" data-test="failure">
+        <p><strong>{{ document.failureReason|document_failure }}</strong></p>
+        {% if document.failureDetail %}<p class="muted">{{ document.failureDetail }}</p>{% endif %}
+    </div>
+{% endif %}
+
+<dl class="details">
+    <dt>Estado</dt><dd data-test="status">{{ document.status|document_status }}</dd>
+    <dt>Departamento</dt><dd>{{ document.departmentName }} <span class="tag">{{ document.departmentCode }}</span></dd>
+    <dt>Formato</dt><dd>{{ document.format|upper }}</dd>
+    <dt>Tamaño</dt><dd>{{ document.sizeBytes|document_size }}</dd>
+    <dt>SHA-256</dt><dd><code data-test="hash">{{ document.contentHash }}</code></dd>
+    <dt>Páginas</dt><dd>{{ document.pageCount ?? '—' }}</dd>
+    <dt>Fragmentos</dt><dd data-test="chunks">{{ document.chunkCount }}</dd>
+    <dt>Modelo de embeddings</dt><dd>{{ document.embeddingModel ?? '—' }}</dd>
+    <dt>Intentos</dt><dd>{{ document.attempts }}</dd>
+    <dt>Subido por</dt><dd>{{ document.uploaderName }}, {{ document.uploadedAt|date('d/m/Y H:i') }}</dd>
+    <dt>Indexado</dt><dd>{{ document.lastIndexedAt ? document.lastIndexedAt|date('d/m/Y H:i') : '—' }}</dd>
+</dl>
+
+<div class="form-actions">
+    <a class="button" href="{{ path('document_download', {id: document.id}) }}" data-test="download">Descargar original</a>
+    {% if can_manage %}
+        {% if not document.inProgress %}
+            <form method="post" action="{{ path('document_reprocess', {id: document.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('document-reprocess-' ~ document.id) }}">
+                <button type="submit" class="button is-secondary" data-test="reprocess">Reprocesar</button>
+            </form>
+        {% endif %}
+        <form method="post" action="{{ path('document_delete', {id: document.id}) }}"
+              onsubmit="return confirm('¿Borrar {{ document.fileName|e('js') }}? Se eliminan el archivo y su contenido indexado.');">
+            <input type="hidden" name="_token" value="{{ csrf_token('document-delete-' ~ document.id) }}">
+            <button type="submit" class="button is-secondary" data-test="delete">Borrar</button>
+        </form>
+    {% endif %}
+</div>
+{% endblock %}

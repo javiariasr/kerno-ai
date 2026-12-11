@@ -10,6 +10,7 @@
         <nav class="admin-nav" aria-label="Administración">
             <a href="{{ path('admin_users') }}"{% if route starts with 'admin_users' %} aria-current="page"{% endif %}>Usuarios</a>
             <a href="{{ path('admin_departments') }}"{% if route starts with 'admin_departments' %} aria-current="page"{% endif %}>Departamentos</a>
+            <a href="{{ path('document_index') }}" data-test="nav-documents">Documentos</a>
         </nav>
         <nav class="admin-session" aria-label="Sesión">
             <a href="{{ path('identity_account') }}">{{ app.user ? app.user.userIdentifier : 'Mi cuenta' }}</a>

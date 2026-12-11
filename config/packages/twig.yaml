@@ -4,6 +4,7 @@ twig:
     paths:
         # Plantillas de cada módulo, junto a su capa Infrastructure.
         '%kernel.project_dir%/src/IdentityAccess/Infrastructure/Ui/templates': IdentityAccess
+        '%kernel.project_dir%/src/DocumentIngestion/Infrastructure/Ui/templates': DocumentIngestion
 
 when@test:
     twig:

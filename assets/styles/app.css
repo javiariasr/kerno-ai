@@ -175,3 +175,9 @@ input[type="search"] { min-width: 18rem; }
 .auth input { width: 100%; }
 .auth button { margin-top: 1rem; }
 .auth__error { background: var(--error-bg); color: var(--error-text); padding: 0.5rem 0.75rem; border-radius: var(--radius); }
+
+/* Ficha de documento */
+.details { display: grid; grid-template-columns: max-content 1fr; gap: 0.4rem 1.5rem; margin: 1.5rem 0; }
+.details dt { color: var(--muted); }
+.details dd { margin: 0; overflow-wrap: anywhere; }
+.form-actions form { margin: 0; }

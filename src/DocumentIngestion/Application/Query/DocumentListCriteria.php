@@ -26,6 +26,8 @@ final readonly class DocumentListCriteria
         ?string $status = null,
         int $page = 1,
         int $perPage = 25,
+        /** Solo documentos sin cambios desde antes de esta fecha (procesamientos atascados). */
+        public ?\DateTimeImmutable $updatedBefore = null,
     ) {
         $this->text = trim($text);
         $status = null === $status ? null : DocumentStatus::tryFrom($status);

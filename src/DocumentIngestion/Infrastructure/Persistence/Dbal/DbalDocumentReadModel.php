@@ -26,7 +26,7 @@ final readonly class DbalDocumentReadModel implements DocumentReadModel
 
     private const string SELECT = <<<'SQL'
         SELECT d.id, d.department_id, dep.code AS department_code, dep.name AS department_name,
-               d.original_filename, d.format, d.size_bytes, d.status, d.failure_reason, d.failure_detail,
+               d.original_filename, d.format, d.size_bytes, d.content_hash_sha256, d.status, d.failure_reason, d.failure_detail,
                d.attempts, d.generation, d.page_count, d.chunk_count, d.embedding_model,
                d.uploaded_by, u.full_name AS uploader_name, d.uploaded_at, d.last_indexed_at, d.updated_at
         FROM documents d
@@ -56,6 +56,10 @@ final readonly class DbalDocumentReadModel implements DocumentReadModel
         if (null !== $criteria->status) {
             $conditions[] = 'd.status = :status';
             $params['status'] = $criteria->status->value;
+        }
+        if (null !== $criteria->updatedBefore) {
+            $conditions[] = 'd.updated_at < :updated_before';
+            $params['updated_before'] = $criteria->updatedBefore->setTimezone(new \DateTimeZone('UTC'))->format('Y-m-d H:i:sP');
         }
         if ('' !== $criteria->text) {
             $conditions[] = 'd.original_filename ILIKE :pattern';
@@ -123,6 +127,7 @@ final readonly class DbalDocumentReadModel implements DocumentReadModel
             DbalRow::string($row['original_filename']),
             DbalRow::string($row['format']),
             DbalRow::int($row['size_bytes']),
+            DbalRow::string($row['content_hash_sha256']),
             DocumentStatus::from(DbalRow::string($row['status'])),
             DbalRow::nullableString($row['failure_reason']),
             DbalRow::nullableString($row['failure_detail']),

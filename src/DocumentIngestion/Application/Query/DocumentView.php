@@ -16,6 +16,7 @@ final readonly class DocumentView
         public string $fileName,
         public string $format,
         public int $sizeBytes,
+        public string $contentHash,
         public DocumentStatus $status,
         public ?string $failureReason,
         public ?string $failureDetail,

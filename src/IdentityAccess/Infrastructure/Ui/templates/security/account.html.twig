@@ -1,9 +1,9 @@
-{% extends 'base.html.twig' %}
+{% extends 'app/base.html.twig' %}
 
 {% block title %}Mi cuenta · Kerno{% endblock %}
 
-{% block body %}
-<main class="account">
+{% block content %}
+<section class="account">
     <h1>Mi cuenta</h1>
 
     <dl>
@@ -25,6 +25,6 @@
         </dd>
     </dl>
 
-    <a href="{{ logout_path() }}">Cerrar sesión</a>
-</main>
+    <p><a href="{{ path('document_index') }}" data-test="account-documents">Ir a mis documentos</a></p>
+</section>
 {% endblock %}

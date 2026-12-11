@@ -1,8 +1,16 @@
 # yaml-language-server: $schema=../../vendor/symfony/routing/Loader/schema/routing.schema.json
-# Los componentes vivos que existen son de administración: su ruta queda bajo
+# Ruta por defecto de los componentes vivos: los de administración, bajo
 # /admin para que la cubra el access_control de ROLE_ADMIN además del
-# #[IsGranted] de cada componente. Un componente para otros roles tendrá que
-# declarar su propia ruta con AsLiveComponent(route: ...).
+# #[IsGranted] de cada componente. Los componentes para otros roles declaran
+# su propia ruta con AsLiveComponent(route: ...).
 live_component:
     resource: '@LiveComponentBundle/config/routes.php'
     prefix: '/admin/_components'
+
+# Componentes de documentos: cualquier usuario autenticado, no solo
+# administradores. Cada componente elige su ruta con
+# #[AsLiveComponent(route: 'documents_ux_live_component')].
+live_component_documents:
+    resource: '@LiveComponentBundle/config/routes.php'
+    prefix: '/documents/_components'
+    name_prefix: 'documents_'
