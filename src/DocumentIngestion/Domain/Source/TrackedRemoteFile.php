@@ -81,6 +81,7 @@ final class TrackedRemoteFile
      * - importado: si cambió la huella o el nombre (D17, D18);
      * - duplicado u omitido: si cambió la huella;
      * - fallido: siempre (se reintenta en cada escaneo);
+     * - pendiente: sigue pendiente;
      * - si ahora no se puede importar (ImportPolicy), pasa a omitido y libera
      *   su documento.
      *
@@ -119,8 +120,11 @@ final class TrackedRemoteFile
             return $this->skip($skip, $now);
         }
 
+        // Un archivo ya pendiente no se toca: updatedAt indica desde cuándo
+        // espera su importación y permite detectar un mensaje perdido.
         $requeue = match ($this->status) {
-            TrackedFileStatus::Pending, TrackedFileStatus::ImportFailed => true,
+            TrackedFileStatus::Pending => false,
+            TrackedFileStatus::ImportFailed => true,
             TrackedFileStatus::Tracked => $contentChanged || $renamed,
             TrackedFileStatus::Duplicate,
             TrackedFileStatus::SkippedUnsupported,

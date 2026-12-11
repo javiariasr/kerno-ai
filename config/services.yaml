@@ -71,9 +71,13 @@ when@test:
         App\DocumentIngestion\Domain\Embedding\EmbeddingGenerator: '@App\Tests\Support\DocumentIngestion\FakeEmbeddingGenerator'
         App\DocumentIngestion\Domain\Storage\DocumentStorage: '@App\Tests\Support\DocumentIngestion\InMemoryDocumentStorage'
         App\DocumentIngestion\Application\Processing\DocumentProcessingQueue: '@App\Tests\Support\DocumentIngestion\RecordingDocumentProcessingQueue'
+        App\Tests\Support\DocumentIngestion\InMemoryRemoteDocumentSource: { public: true }
+        App\Tests\Support\DocumentIngestion\RecordingSourceSyncQueue: { public: true }
+        App\DocumentIngestion\Domain\Source\RemoteDocumentSource: '@App\Tests\Support\DocumentIngestion\InMemoryRemoteDocumentSource'
+        App\DocumentIngestion\Application\Source\SourceSyncQueue: '@App\Tests\Support\DocumentIngestion\RecordingSourceSyncQueue'
 
         # El adaptador real de Drive y el cifrado no los usa ningún servicio
-        # en test (los casos de uso reciben un doble): estos alias públicos
+        # en test (los casos de uso reciben InMemoryRemoteDocumentSource): estos alias públicos
         # evitan que el contenedor los elimine, para que
         # CredentialCipherWiringTest compruebe su construcción real.
         test.credential_cipher: { alias: App\DocumentIngestion\Domain\Source\CredentialCipher, public: true }

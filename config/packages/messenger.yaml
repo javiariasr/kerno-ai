@@ -48,6 +48,11 @@ messenger:
             retry_strategy:
                 delay: 30000
                 multiplier: 4
+        # Sincronización de orígenes remotos (D24): escaneos de vinculaciones
+        # e importación de archivos. El consumo, los reintentos y el
+        # Scheduler se configuran en el paso 6.
+        async_source_sync:
+            dsn: 'doctrine://default?queue_name=async_source_sync'
         # sync: 'sync://'
 
     routing:
@@ -55,6 +60,8 @@ messenger:
         Symfony\Component\Notifier\Message\ChatMessage: async
         Symfony\Component\Notifier\Message\SmsMessage: async
         App\DocumentIngestion\Application\Command\ProcessDocument: async_ingestion
+        App\DocumentIngestion\Application\Source\SyncFolderBinding: async_source_sync
+        App\DocumentIngestion\Application\Source\ImportRemoteFile: async_source_sync
 
         # Route your messages to the transports
         # 'App\Message\YourMessage': async
@@ -66,4 +73,5 @@ when@test:
         # reintento con el reloj de Symfony, que los tests fijan con mockTime.
         transports:
             async_ingestion: 'in-memory://?serialize=true'
+            async_source_sync: 'in-memory://?serialize=true'
             failed: 'in-memory://?serialize=true'

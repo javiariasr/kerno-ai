@@ -113,6 +113,18 @@ final class TrackedRemoteFileTest extends TestCase
         self::assertEquals(self::at('11:00'), $file->updatedAt());
     }
 
+    public function testAPendingFileKeepsWaitingSinceItsFirstRequeue(): void
+    {
+        $file = self::tracked();
+        $file->observe(self::remoteFile(checksum: 'b'), new SyncRunId(self::RUN_2), self::at('11:00'));
+
+        $file->observe(self::remoteFile(checksum: 'b'), new SyncRunId(self::RUN_1), self::at('12:00'));
+
+        self::assertSame(TrackedFileStatus::Pending, $file->status());
+        self::assertEquals(self::at('11:00'), $file->updatedAt());
+        self::assertTrue($file->wasSeenIn(new SyncRunId(self::RUN_1)));
+    }
+
     public function testRenamedFileIsRequeued(): void
     {
         $file = self::tracked();
