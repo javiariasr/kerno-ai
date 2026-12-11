@@ -23,6 +23,12 @@ enum ActionType: string
     case DepartmentDeactivated = 'DEPARTMENT_DEACTIVATED';
     case DepartmentReactivated = 'DEPARTMENT_REACTIVATED';
 
+    case DocumentUploaded = 'DOCUMENT_UPLOADED';
+    case DocumentIndexed = 'DOCUMENT_INDEXED';
+    case DocumentIngestionFailed = 'DOCUMENT_INGESTION_FAILED';
+    case DocumentReprocessRequested = 'DOCUMENT_REPROCESS_REQUESTED';
+    case DocumentDeleted = 'DOCUMENT_DELETED';
+
     // Reservado para el Hito 3 (consultas RAG sobre documentos).
     case DocumentAccessed = 'DOCUMENT_ACCESSED';
 }

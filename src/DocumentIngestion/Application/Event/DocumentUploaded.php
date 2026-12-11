@@ -20,6 +20,7 @@ final readonly class DocumentUploaded implements Event
         public string $departmentId,
         public string $fileName,
         public string $format,
+        public string $source,
         public int $sizeBytes,
         public string $contentHash,
         public \DateTimeImmutable $occurredAt,

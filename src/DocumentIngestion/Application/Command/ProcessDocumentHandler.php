@@ -178,6 +178,7 @@ final readonly class ProcessDocumentHandler
                 $document->departmentId()->value,
                 $document->fileName()->value,
                 $document->generation(),
+                $document->attempts(),
                 $reason->value,
                 $document->failureDetail(),
                 $now,

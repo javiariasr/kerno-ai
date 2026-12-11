@@ -53,6 +53,7 @@ final readonly class MarkDocumentFailedHandler
                 $document->departmentId()->value,
                 $document->fileName()->value,
                 $document->generation(),
+                $document->attempts(),
                 $reason->value,
                 $document->failureDetail(),
                 $now,

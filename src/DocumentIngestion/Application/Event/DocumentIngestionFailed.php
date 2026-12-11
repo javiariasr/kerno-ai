@@ -21,6 +21,7 @@ final readonly class DocumentIngestionFailed implements Event
         public string $departmentId,
         public string $fileName,
         public int $generation,
+        public int $attempts,
         public string $reason,
         public ?string $detail,
         public \DateTimeImmutable $occurredAt,

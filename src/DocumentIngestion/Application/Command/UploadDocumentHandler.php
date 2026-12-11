@@ -92,6 +92,7 @@ final readonly class UploadDocumentHandler
             $departmentId->value,
             $fileName->value,
             $format->value,
+            $document->source()->value,
             $size,
             $contentHash->value,
             $now,
