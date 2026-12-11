@@ -151,6 +151,26 @@ final class SyncFolderBindingTest extends SourceApplicationTestCase
         self::assertSame('Tarifas 2027.pdf', $replaced[0]->previousFileName ?? null);
     }
 
+    public function testAFileRenamedAndModifiedTogetherStartsASingleGeneration(): void
+    {
+        $this->put('1Tarifas', 'Tarifas 2027.pdf', self::pdf('precio 100'));
+        $this->sync();
+        $documentId = $this->documentIdOf('1Tarifas');
+
+        $this->put('1Tarifas', 'Tarifas 2027 v2.pdf', self::pdf('precio 120'));
+        $this->sync();
+
+        $document = $this->documentOf('1Tarifas');
+        self::assertNotNull($document);
+        self::assertSame('Tarifas 2027 v2.pdf', $document['original_filename']);
+        self::assertSame(2, $document['generation'], 'sin saltarse la generación 2');
+        self::assertEquals(new ProcessDocument($documentId, self::COMMERCIAL_MANAGER, 2), $this->queue->last());
+        $replaced = $this->events->ofType(RemoteDocumentContentReplaced::class);
+        self::assertCount(1, $replaced);
+        self::assertSame(2, $replaced[0]->generation);
+        self::assertSame('Tarifas 2027.pdf', $replaced[0]->previousFileName);
+    }
+
     public function testADuplicateIsImportedOnceTheOriginalIsDeletedAtSource(): void
     {
         $this->put('1Original', 'Oferta.pdf', self::pdf('misma oferta'));

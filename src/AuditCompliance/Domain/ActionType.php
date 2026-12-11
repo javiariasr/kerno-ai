@@ -31,4 +31,17 @@ enum ActionType: string
 
     // Reservado para el Hito 3 (consultas RAG sobre documentos).
     case DocumentAccessed = 'DOCUMENT_ACCESSED';
+
+    // Fuentes remotas (Hito 2B). La primera importación de un archivo remoto
+    // reutiliza DOCUMENT_UPLOADED con source = google_drive.
+    case SourceConnectionRegistered = 'SOURCE_CONNECTION_REGISTERED';
+    case SourceConnectionVerified = 'SOURCE_CONNECTION_VERIFIED';
+    case SourceFolderLinked = 'SOURCE_FOLDER_LINKED';
+    case SourceFolderUnlinked = 'SOURCE_FOLDER_UNLINKED';
+    case SourceMappingChanged = 'SOURCE_MAPPING_CHANGED';
+    case SourceMappingSuspended = 'SOURCE_MAPPING_SUSPENDED';
+    case SourceSyncCompleted = 'SOURCE_SYNC_COMPLETED';
+    case SourceSyncFailed = 'SOURCE_SYNC_FAILED';
+    case DocumentContentReplaced = 'DOCUMENT_CONTENT_REPLACED';
+    case DocumentRemovedAtSource = 'DOCUMENT_REMOVED_AT_SOURCE';
 }

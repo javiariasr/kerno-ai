@@ -464,6 +464,21 @@ final class DocumentTest extends TestCase
         self::assertEquals(self::at('11:00'), $document->updatedAt());
     }
 
+    /**
+     * Contenido y nombre cambiados a la vez son un solo cambio en el origen:
+     * una sola generación nueva, la que se encola.
+     */
+    public function testReplaceContentWithANewNameStartsASingleGeneration(): void
+    {
+        $document = self::indexed();
+
+        $document->replaceContent(new ContentHash(hash('sha256', 'v2')), 2048, self::at('11:00'), new FileName('Tarifas 2027 v2.pdf'));
+
+        self::assertSame(2, $document->generation());
+        self::assertSame('Tarifas 2027 v2.pdf', $document->fileName()->value);
+        self::assertSame(hash('sha256', 'v2'), $document->contentHash()->value);
+    }
+
     public function testRenameToTheSameNameDoesNothing(): void
     {
         $document = self::indexed();

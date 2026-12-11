@@ -187,13 +187,17 @@ final class Document
      * mensajes se descartan y su escritura choca con el bloqueo optimista).
      * Los fragmentos actuales siguen sirviendo hasta que el nuevo
      * procesamiento los sustituye.
+     *
+     * Si el archivo también cambió de nombre se pasa aquí y no con rename():
+     * es un solo cambio en el origen y debe abrir una sola generación.
      */
-    public function replaceContent(ContentHash $contentHash, int $sizeBytes, \DateTimeImmutable $now): void
+    public function replaceContent(ContentHash $contentHash, int $sizeBytes, \DateTimeImmutable $now, ?FileName $fileName = null): void
     {
         self::assertValidContent($sizeBytes);
         $this->restartProcessing($now);
         $this->contentHash = $contentHash;
         $this->sizeBytes = $sizeBytes;
+        $this->fileName = $fileName ?? $this->fileName;
     }
 
     /**

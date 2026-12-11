@@ -219,9 +219,10 @@ final readonly class ImportRemoteFileHandler
             $renamed = $previousName->value !== $fileName->value;
 
             if ($contentChanged) {
-                $document->replaceContent($contentHash, $size, $now);
+                $document->replaceContent($contentHash, $size, $now, $fileName);
+            } else {
+                $document->rename($fileName, $now);
             }
-            $document->rename($fileName, $now);
             if ($contentChanged || $renamed) {
                 $this->documents->save($document);
             }
