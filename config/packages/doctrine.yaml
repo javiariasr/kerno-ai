@@ -92,9 +92,12 @@ when@dev:
     doctrine:
         dbal:
             # El log incluiría los parámetros SQL: preguntas, respuestas y
-            # fragmentos de documentos acabarían en var/log/dev.log. Las
-            # consultas de cada petición se ven en el profiler.
+            # fragmentos de documentos acabarían en var/log/dev.log.
             logging: false
+            # Guarda en memoria cada consulta con su traza. En worker y
+            # scheduler, que no terminan, agotaba los 128 MB de PHP. Para ver
+            # las consultas de una página en el profiler, ponerlo en true.
+            profiling: false
 
 when@test:
     doctrine:

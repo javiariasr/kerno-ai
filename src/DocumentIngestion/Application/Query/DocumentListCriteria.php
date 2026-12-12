@@ -32,7 +32,8 @@ final readonly class DocumentListCriteria
         $this->text = trim($text);
         $status = null === $status ? null : DocumentStatus::tryFrom($status);
         $this->status = DocumentStatus::Deleted === $status ? null : $status;
-        $this->page = max(1, $page);
+        // El tope evita que offset() se salga de un entero.
+        $this->page = min(intdiv(\PHP_INT_MAX, self::MAX_PER_PAGE), max(1, $page));
         $this->perPage = min(self::MAX_PER_PAGE, max(1, $perPage));
     }
 

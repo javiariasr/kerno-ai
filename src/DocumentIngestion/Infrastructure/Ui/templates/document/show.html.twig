@@ -5,7 +5,7 @@
 {% block content %}
 <div class="page-header">
     <h1 data-test="file-name">{{ document.fileName }}</h1>
-    <a href="{{ path('document_index') }}">Volver a documentos</a>
+    <a href="{{ path('document_index', list_params) }}" data-test="back">Volver a documentos</a>
 </div>
 
 {% if document.inProgress %}
@@ -43,7 +43,7 @@
     <a class="button" href="{{ path('document_download', {id: document.id}) }}" data-test="download">Descargar original</a>
     {% if can_manage %}
         {% if not document.inProgress %}
-            <form method="post" action="{{ path('document_reprocess', {id: document.id}) }}">
+            <form method="post" action="{{ path('document_reprocess', {id: document.id}|merge(list_params)) }}">
                 <input type="hidden" name="_token" value="{{ csrf_token('document-reprocess-' ~ document.id) }}">
                 <button type="submit" class="button is-secondary" data-test="reprocess">Reprocesar</button>
             </form>
@@ -53,7 +53,7 @@
                 Este documento se gestiona desde su carpeta vinculada de {{ document.source|document_source }}.
             </span>
         {% else %}
-            <form method="post" action="{{ path('document_delete', {id: document.id}) }}"
+            <form method="post" action="{{ path('document_delete', {id: document.id}|merge(list_params)) }}"
                   onsubmit="return confirm('¿Borrar {{ document.fileName|e('js') }}? Se eliminan el archivo y su contenido indexado.');">
                 <input type="hidden" name="_token" value="{{ csrf_token('document-delete-' ~ document.id) }}">
                 <button type="submit" class="button is-secondary" data-test="delete">Borrar</button>

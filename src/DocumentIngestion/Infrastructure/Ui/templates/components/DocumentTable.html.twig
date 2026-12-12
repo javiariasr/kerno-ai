@@ -1,4 +1,5 @@
 {% set result = computed.documents %}
+{% set list_params = this.urlParams(result.page) %}
 <div{{ attributes.defaults(result.hasInProgress ? {'data-poll': 'delay(3000)|$render'} : {}) }}>
     <div class="toolbar">
         <input type="search" data-model="debounce(300)|query" value="{{ query }}"
@@ -29,7 +30,7 @@
             <tbody>
                 {% for document in result.items %}
                     <tr data-test="document-row" data-status="{{ document.status.value }}">
-                        <td><a href="{{ path('document_show', {id: document.id}) }}">{{ document.fileName }}</a></td>
+                        <td><a href="{{ path('document_show', {id: document.id}|merge(list_params)) }}">{{ document.fileName }}</a></td>
                         <td>
                             <span class="tag{{ document.remote ? '' : ' is-muted' }}" data-test="source" data-source="{{ document.source }}">{{ document.source|document_source }}</span>
                             {% set remote_url = remote_document_url(document.source, document.externalId) %}
@@ -54,15 +55,44 @@
         </table>
 
         <nav class="pagination" aria-label="Paginación">
-            <span data-test="total">{{ result.total }} documentos · página {{ result.page }} de {{ result.pageCount }}</span>
-            {% if result.page > 1 %}
-                <button type="button" class="button is-small is-secondary" data-action="live#action"
-                        data-live-action-param="goToPage" data-live-page-param="{{ result.page - 1 }}">Anterior</button>
+            <span class="pagination-total" data-test="total">{{ result.total }} documento{{ result.total == 1 ? '' : 's' }}{% if result.pageCount > 1 %} · página {{ result.page }} de {{ result.pageCount }}{% endif %}</span>
+            {% if result.pageCount > 1 %}
+                {% if result.page > 1 %}
+                    {{ _self.link(this, 1, 'Primera', 'page-first') }}
+                    {{ _self.link(this, result.page - 1, 'Anterior', 'page-previous') }}
+                {% endif %}
+                {% for number in this.pageWindow %}
+                    {% if number is null %}
+                        <span aria-hidden="true">…</span>
+                    {% else %}
+                        {{ _self.link(this, number, number, 'page', number == result.page) }}
+                    {% endif %}
+                {% endfor %}
+                {% if result.page < result.pageCount %}
+                    {{ _self.link(this, result.page + 1, 'Siguiente', 'page-next') }}
+                    {{ _self.link(this, result.pageCount, 'Última', 'page-last') }}
+                {% endif %}
+                <label>Ir a página
+                    <input type="number" data-model="on(change)|page" value="{{ result.page }}" min="1" max="{{ result.pageCount }}" data-test="go-to-page">
+                </label>
             {% endif %}
-            {% if result.page < result.pageCount %}
-                <button type="button" class="button is-small is-secondary" data-action="live#action"
-                        data-live-action-param="goToPage" data-live-page-param="{{ result.page + 1 }}">Siguiente</button>
+            {% if result.total > this.pageSizes|first %}
+                <label>Por página
+                    <select data-model="perPage">
+                        {% for size in this.pageSizes %}
+                            <option value="{{ size }}" {{ size == perPage ? 'selected' }}>{{ size }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
             {% endif %}
         </nav>
     {% endif %}
 </div>
+
+{# Enlace de verdad, para poder abrirlo en otra pestaña; con JavaScript solo se
+   actualiza la tabla. #}
+{% macro link(table, page, label, test, is_current = false) %}
+    <a href="{{ path('document_index', table.urlParams(page)) }}" class="button is-small{{ is_current ? '' : ' is-secondary' }}"
+       data-action="live#action:prevent" data-live-action-param="goToPage" data-live-page-param="{{ page }}"
+       data-test="{{ test }}"{% if is_current %} aria-current="page"{% endif %}>{{ label }}</a>
+{% endmacro %}

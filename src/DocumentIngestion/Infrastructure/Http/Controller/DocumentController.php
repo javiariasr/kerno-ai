@@ -24,6 +24,7 @@ use App\DocumentIngestion\Domain\Storage\Exception\StoredFileNotFound;
 use App\DocumentIngestion\Domain\Storage\StorageKey;
 use App\DocumentIngestion\Infrastructure\Ui\Form\DocumentUploadType;
 use App\DocumentIngestion\Infrastructure\Ui\Form\Model\DocumentUploadFormModel;
+use App\DocumentIngestion\Infrastructure\Ui\Component\DocumentTable;
 use App\DocumentIngestion\Infrastructure\Ui\UserDepartments;
 use App\IdentityAccess\Application\Security\SecurityContext;
 use App\Shared\Application\Bus\CommandBus;
@@ -120,12 +121,13 @@ final class DocumentController extends AbstractController
     }
 
     #[Route('/{id}', name: 'document_show', requirements: ['id' => Requirement::UUID], methods: ['GET'])]
-    public function show(SecurityContext $actor, string $id): Response
+    public function show(Request $request, SecurityContext $actor, string $id): Response
     {
         $document = $this->document($actor, $id);
 
         return $this->render('@DocumentIngestion/document/show.html.twig', [
             'document' => $document,
+            'list_params' => self::listParams($request),
             'can_manage' => $this->isGranted('ROLE_MANAGER') && $this->isGranted('DEPARTMENT_ACCESS', $document->departmentId),
         ]);
     }
@@ -182,7 +184,7 @@ final class DocumentController extends AbstractController
             $this->addFlash('error', 'El documento se está procesando: espera a que termine para reprocesarlo.');
         }
 
-        return $this->redirectToRoute('document_show', ['id' => $document->id], Response::HTTP_SEE_OTHER);
+        return $this->redirectToRoute('document_show', ['id' => $document->id, ...self::listParams($request)], Response::HTTP_SEE_OTHER);
     }
 
     #[Route('/{id}/delete', name: 'document_delete', requirements: ['id' => Requirement::UUID], methods: ['POST'])]
@@ -195,11 +197,25 @@ final class DocumentController extends AbstractController
         } catch (DocumentManagedAtSource) {
             $this->addFlash('error', \sprintf('%s se gestiona desde su carpeta vinculada: quítalo de la carpeta o desvincúlala.', $document->fileName));
 
-            return $this->redirectToRoute('document_show', ['id' => $document->id], Response::HTTP_SEE_OTHER);
+            return $this->redirectToRoute('document_show', ['id' => $document->id, ...self::listParams($request)], Response::HTTP_SEE_OTHER);
         }
         $this->addFlash('success', \sprintf('%s se ha borrado.', $document->fileName));
 
-        return $this->redirectToRoute('document_index', status: Response::HTTP_SEE_OTHER);
+        return $this->redirectToRoute('document_index', self::listParams($request), Response::HTTP_SEE_OTHER);
+    }
+
+    /**
+     * Filtros y página del listado desde el que se abrió el documento, para
+     * volver al mismo sitio.
+     *
+     * @return array<string, string>
+     */
+    private static function listParams(Request $request): array
+    {
+        return array_filter(
+            array_intersect_key($request->query->all(), array_flip(DocumentTable::URL_PARAMS)),
+            \is_string(...),
+        );
     }
 
     public static function canUpload(SecurityContext $actor): bool
