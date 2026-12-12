@@ -55,7 +55,16 @@ services:
     App\DocumentIngestion\Application\Source\SourceSyncQueue: '@App\DocumentIngestion\Infrastructure\Messenger\MessengerSourceSyncQueue'
 
     App\KnowledgeRetrieval\Domain\Search\QueryEmbedder: '@App\KnowledgeRetrieval\Infrastructure\Ollama\OllamaQueryEmbedder'
+    App\KnowledgeRetrieval\Domain\Completion\ChatCompletionStream: '@App\KnowledgeRetrieval\Infrastructure\Ollama\OllamaChatCompletionStream'
     App\KnowledgeRetrieval\Domain\Search\HybridChunkSearcher: '@App\KnowledgeRetrieval\Infrastructure\Persistence\Dbal\PostgresHybridChunkSearcher'
+
+    # Lógica pura de Domain/ que los casos de uso reciben como servicio.
+    App\KnowledgeRetrieval\Domain\Grounding\CitationExtractorAndValidator: ~
+    App\KnowledgeRetrieval\Domain\Grounding\GroundedPromptBuilder:
+        arguments:
+            $contextTokens: '%env(int:OLLAMA_CHAT_CONTEXT)%'
+            $answerTokens: '%env(int:OLLAMA_CHAT_MAX_ANSWER)%'
+            $maxSourcesTokens: '%env(int:CHAT_MAX_SOURCES_TOKENS)%'
 
 when@test:
     services:

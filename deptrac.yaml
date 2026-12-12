@@ -115,7 +115,7 @@ deptrac:
         - type: bool
           must:
             - type: classNameRegex
-              value: '#^(Symfony|Doctrine|Psr|Twig|Monolog)\\#'
+              value: '#^(Symfony|Doctrine|Psr|Twig|Monolog|League)\\#'
           must_not:
             - type: classNameRegex
               value: '#^Symfony\\Component\\Messenger\\Attribute\\AsMessageHandler$#'
