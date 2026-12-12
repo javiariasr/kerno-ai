@@ -36,6 +36,16 @@ services:
 
   ollama:
     image: ollama/ollama:0.40.21@sha256:8079c3b9ed3c128e1eb2f5f59157f5ad895b7050eb8a9fcd4c06f496b282c3fd
+    # Modelos en /home y no en el volumen ollama_data de compose.yaml: la
+    # partición de Docker no tiene sitio para ellos. Con create_host_path
+    # desactivado, si la carpeta falta da error en lugar de arrancar con una
+    # vacía y sin modelos. En un equipo nuevo: mkdir -p ~/kerno-data/ollama
+    volumes:
+      - type: bind
+        source: ${HOME}/kerno-data/ollama
+        target: /root/.ollama
+        bind:
+          create_host_path: false
 
   docling:
     image: quay.io/docling-project/docling-serve:v1.42.0@sha256:e96f2c3dee00ef6542859b85174a2640c17fd893b84d502c66e91ba699549416
