@@ -29,7 +29,7 @@ enum ActionType: string
     case DocumentReprocessRequested = 'DOCUMENT_REPROCESS_REQUESTED';
     case DocumentDeleted = 'DOCUMENT_DELETED';
 
-    // Reservado para el Hito 3 (consultas RAG sobre documentos).
+    // Documento citado en una respuesta del chat (Hito 3): una fila por cada uno.
     case DocumentAccessed = 'DOCUMENT_ACCESSED';
 
     // Fuentes remotas (Hito 2B). La primera importación de un archivo remoto
@@ -44,4 +44,9 @@ enum ActionType: string
     case SourceSyncFailed = 'SOURCE_SYNC_FAILED';
     case DocumentContentReplaced = 'DOCUMENT_CONTENT_REPLACED';
     case DocumentRemovedAtSource = 'DOCUMENT_REMOVED_AT_SOURCE';
+
+    // Chat sobre la documentación (Hito 3).
+    case KnowledgeQueried = 'KNOWLEDGE_QUERIED';
+    case KnowledgeAnswered = 'KNOWLEDGE_ANSWERED';
+    case ConversationDeleted = 'CONVERSATION_DELETED';
 }

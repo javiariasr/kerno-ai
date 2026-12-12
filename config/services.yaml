@@ -37,6 +37,10 @@ services:
     App\IdentityAccess\Domain\Security\PasswordHasher: '@App\IdentityAccess\Infrastructure\Security\SymfonyPasswordHasher'
 
     App\AuditCompliance\Domain\AuditLogRepository: '@App\AuditCompliance\Infrastructure\Persistence\Doctrine\DoctrineAuditLogRepository'
+    App\AuditCompliance\Application\KnowledgeRetrievalAuditSubscriber:
+        arguments:
+            $questionSecret: '%env(APP_SECRET)%'
+            $storeQuestion: '%env(bool:CHAT_AUDIT_STORE_QUESTION)%'
 
     App\DocumentIngestion\Domain\Document\DocumentRepository: '@App\DocumentIngestion\Infrastructure\Persistence\Doctrine\DoctrineDocumentRepository'
     App\DocumentIngestion\Domain\Index\ChunkIndex: '@App\DocumentIngestion\Infrastructure\Persistence\Dbal\DbalChunkIndex'

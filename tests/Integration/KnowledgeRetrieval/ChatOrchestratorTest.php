@@ -13,6 +13,7 @@ use App\KnowledgeRetrieval\Application\Chat\Stream\AnswerText;
 use App\KnowledgeRetrieval\Application\Chat\Stream\Heartbeat;
 use App\KnowledgeRetrieval\Application\Chat\Stream\SourcesFound;
 use App\KnowledgeRetrieval\Application\Conversation\DeleteConversation;
+use App\KnowledgeRetrieval\Application\Event\CitedDocument;
 use App\KnowledgeRetrieval\Application\Event\KnowledgeAnswered;
 use App\KnowledgeRetrieval\Application\Event\KnowledgeQueried;
 use App\KnowledgeRetrieval\Domain\Completion\AbortSignal;
@@ -76,7 +77,8 @@ final class ChatOrchestratorTest extends ChatTestCase
 
         $answered = $this->events->single(KnowledgeAnswered::class);
         self::assertSame($queried->messageId, $answered->messageId);
-        self::assertSame(['completed', 'modelo-de-prueba', [self::DOC], 1], [$answered->outcome, $answered->model, $answered->citedDocumentIds, $answered->invalidCitations]);
+        self::assertSame(['completed', 'modelo-de-prueba', 1, 1], [$answered->outcome, $answered->model, $answered->citationCount, $answered->invalidCitations]);
+        self::assertEquals([new CitedDocument(self::DOC, self::COMMERCIAL, 1)], $answered->citedDocuments);
         self::assertSame([678, 321, 45, null], [$answered->generationMs, $answered->promptTokens, $answered->answerTokens, $answered->failure]);
     }
 

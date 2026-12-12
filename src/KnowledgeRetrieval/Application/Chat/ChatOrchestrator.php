@@ -14,6 +14,7 @@ use App\KnowledgeRetrieval\Application\Chat\Stream\ChatEvent;
 use App\KnowledgeRetrieval\Application\Chat\Stream\Heartbeat;
 use App\KnowledgeRetrieval\Application\Chat\Stream\SourcesFound;
 use App\KnowledgeRetrieval\Application\Conversation\ConversationAccess;
+use App\KnowledgeRetrieval\Application\Event\CitedDocument;
 use App\KnowledgeRetrieval\Application\Event\KnowledgeAnswered;
 use App\KnowledgeRetrieval\Application\Event\KnowledgeQueried;
 use App\KnowledgeRetrieval\Domain\Completion\AbortSignal;
@@ -292,6 +293,7 @@ final readonly class ChatOrchestrator
             },
             $metrics->durationMs,
             $validated,
+            $sources,
             $metrics,
         );
     }
@@ -308,6 +310,7 @@ final readonly class ChatOrchestrator
             fn (Message $answer) => $answer->interrupt($validated->content, $validated->citations, $this->model->model(), $elapsedMs),
             $elapsedMs,
             $validated,
+            $sources,
         );
     }
 
@@ -324,17 +327,19 @@ final readonly class ChatOrchestrator
     /**
      * Devuelve false, sin guardar nada, si la respuesta ya no está en curso.
      *
-     * @param \Closure(Message): void $transition
+     * @param \Closure(Message): void   $transition
+     * @param array<int, RetrievedChunk> $sources
      */
     private function close(
         OpenedAnswer $opened,
         \Closure $transition,
         int $generationMs,
         ?ValidatedAnswer $validated = null,
+        array $sources = [],
         ?CompletionMetrics $metrics = null,
         ?ChatFailure $failure = null,
     ): bool {
-        return $this->transactions->run(function () use ($opened, $transition, $generationMs, $validated, $metrics, $failure): bool {
+        return $this->transactions->run(function () use ($opened, $transition, $generationMs, $validated, $sources, $metrics, $failure): bool {
             $isOpen = $this->conversations->lockOpenAnswer($opened->message->id());
             if ($isOpen) {
                 $transition($opened->message);
@@ -346,6 +351,7 @@ final readonly class ChatOrchestrator
                 $this->model->model(),
                 $generationMs,
                 $validated,
+                $sources,
                 $metrics,
                 $failure,
             );
@@ -354,29 +360,56 @@ final readonly class ChatOrchestrator
         });
     }
 
+    /**
+     * @param array<int, RetrievedChunk> $sources
+     */
     private function publishAnswered(
         OpenedAnswer $opened,
         string $outcome,
         ?string $model = null,
         ?int $generationMs = null,
         ?ValidatedAnswer $validated = null,
+        array $sources = [],
         ?CompletionMetrics $metrics = null,
         ?ChatFailure $failure = null,
     ): void {
+        $citations = $validated->citations ?? [];
         $this->events->publish(new KnowledgeAnswered(
             $opened->actor,
             $opened->conversationId(),
             $opened->message->id()->value,
             $outcome,
             $model,
-            array_values(array_unique(array_map(static fn (Citation $citation): string => $citation->documentId->value, $validated->citations ?? []))),
+            \count($citations),
+            self::citedDocuments($citations, $sources),
             \count($validated->discarded ?? []),
+            $opened->message->retrievalMs(),
             $generationMs,
             $metrics?->promptTokens,
             $metrics?->answerTokens,
             $failure?->value,
             $this->clock->now(),
         ));
+    }
+
+    /**
+     * @param list<Citation>             $citations
+     * @param array<int, RetrievedChunk> $sources
+     *
+     * @return list<CitedDocument>
+     */
+    private static function citedDocuments(array $citations, array $sources): array
+    {
+        $documents = [];
+        foreach ($citations as $citation) {
+            $documents[$citation->documentId->value] ??= new CitedDocument(
+                $citation->documentId->value,
+                $sources[$citation->index]->departmentId->value,
+                $citation->documentGeneration,
+            );
+        }
+
+        return array_values($documents);
     }
 
     private function finished(Message $answer, bool $isTruncated = false): AnswerFinished

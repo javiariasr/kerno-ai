@@ -95,6 +95,18 @@ final class AuditLogTest extends TestCase
             'SOURCE_CONNECTION_REGISTERED', 'SOURCE_CONNECTION_VERIFIED', 'SOURCE_FOLDER_LINKED', 'SOURCE_FOLDER_UNLINKED',
             'SOURCE_MAPPING_CHANGED', 'SOURCE_MAPPING_SUSPENDED', 'SOURCE_SYNC_COMPLETED', 'SOURCE_SYNC_FAILED',
             'DOCUMENT_CONTENT_REPLACED', 'DOCUMENT_REMOVED_AT_SOURCE',
+            'KNOWLEDGE_QUERIED', 'KNOWLEDGE_ANSWERED', 'CONVERSATION_DELETED',
         ], array_map(static fn (ActionType $t): string => $t->value, ActionType::cases()));
+    }
+
+    /**
+     * audit_logs.action_type es VARCHAR(64): uno más largo haría fallar, en
+     * producción, la operación que se audita.
+     */
+    public function testActionTypesFitInTheirColumn(): void
+    {
+        foreach (ActionType::cases() as $type) {
+            self::assertLessThanOrEqual(64, \strlen($type->value), $type->value);
+        }
     }
 }
