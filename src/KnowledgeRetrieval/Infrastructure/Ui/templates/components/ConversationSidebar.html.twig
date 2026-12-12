@@ -1,0 +1,39 @@
+{% set result = computed.conversations %}
+<aside{{ attributes.defaults({class: 'chat-sidebar', 'aria-label': 'Historial'}) }}>
+    <a class="button" href="{{ path('chat_index') }}" data-test="new-conversation">Nueva conversación</a>
+    <input type="search" data-model="debounce(300)|query" value="{{ query }}"
+           placeholder="Buscar en el historial" aria-label="Buscar conversaciones">
+
+    {% if result.items is empty %}
+        <p class="empty" data-test="empty">{{ query|trim is empty ? 'Aún no hay conversaciones.' : 'Ninguna conversación coincide.' }}</p>
+    {% else %}
+        <ul>
+            {% for conversation in result.items %}
+                <li id="conversation-{{ conversation.id }}" data-test="conversation">
+                    <a href="{{ path('chat_show', {id: conversation.id}) }}"{% if conversation.id == currentId %} aria-current="page"{% endif %} title="{{ conversation.title }}">{{ conversation.title }}</a>
+                    <details class="confirm">
+                        <summary aria-label="Borrar la conversación {{ conversation.title }}" title="Borrar">✕</summary>
+                        <form method="post" action="{{ path('chat_delete', {id: conversation.id}) }}">
+                            <p>Se borrará con todos sus mensajes. No se puede deshacer.</p>
+                            <input type="hidden" name="_token" value="{{ csrf_token(this.csrfTokenId) }}">
+                            <input type="hidden" name="current" value="{{ currentId }}">
+                            <button type="submit" class="button is-small">Borrar</button>
+                        </form>
+                    </details>
+                </li>
+            {% endfor %}
+        </ul>
+        {% if result.pageCount > 1 %}
+            <nav class="pagination" aria-label="Páginas del historial">
+                {% if result.page > 1 %}
+                    <button type="button" class="button is-small is-secondary" data-action="live#action"
+                            data-live-action-param="goToPage" data-live-page-param="{{ result.page - 1 }}">Anterior</button>
+                {% endif %}
+                {% if result.page < result.pageCount %}
+                    <button type="button" class="button is-small is-secondary" data-action="live#action"
+                            data-live-action-param="goToPage" data-live-page-param="{{ result.page + 1 }}">Siguiente</button>
+                {% endif %}
+            </nav>
+        {% endif %}
+    {% endif %}
+</aside>

@@ -1,0 +1,36 @@
+{# Tarjetas de las fuentes. Los títulos y extractos son texto de documentos: siempre escapados. #}
+{% if sources is not empty %}
+<section class="sources" aria-label="{{ title }}" data-test="sources">
+    <h3>{{ title }}</h3>
+    <ol>
+        {% for source in sources %}
+            <li class="source{{ source.deleted ? ' is-deleted' }}" tabindex="-1" data-citation-source="{{ source.index }}" data-test="source">
+                <p class="source-title"><span class="source-number">[{{ source.index }}]</span> {{ source.title }}</p>
+                <p class="source-meta">
+                    <span class="tag{{ source.sourceType == 'upload' ? ' is-muted' }}" data-test="source-type">{{ source.sourceType|chat_source_type }}</span>
+                    {% if source.location %}<span data-test="source-location">{{ source.location }}</span>{% endif %}
+                    {% if not source.deleted %}
+                        {% set drive_url = chat_drive_url(source) %}
+                        {% if drive_url %}
+                            <a href="{{ drive_url }}" target="_blank" rel="noopener noreferrer" data-test="source-drive">Abrir en Drive ↗</a>
+                        {% else %}
+                            <a href="{{ path('document_download', {id: source.documentId}) }}" data-turbo="false" data-test="source-download">Descargar</a>
+                        {% endif %}
+                    {% endif %}
+                </p>
+                {% if source.deleted %}
+                    <p class="source-notice" data-test="source-deleted">{{ source.notice|capitalize }}</p>
+                {% else %}
+                    {% if source.isStale %}
+                        <p class="source-notice is-warning" data-test="source-stale">El último reproceso de este documento ha fallado: la información puede estar desactualizada.</p>
+                    {% endif %}
+                    <details{{ is_open ? ' open' }}>
+                        <summary>Extracto</summary>
+                        <blockquote data-test="source-excerpt">{{ source.excerpt }}</blockquote>
+                    </details>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+</section>
+{% endif %}

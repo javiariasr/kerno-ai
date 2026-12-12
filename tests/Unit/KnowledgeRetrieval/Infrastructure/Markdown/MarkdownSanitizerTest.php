@@ -56,6 +56,16 @@ final class MarkdownSanitizerTest extends TestCase
         yield 'comillas en el texto alternativo' => ['![" onerror="alert(1)](https://a.example)', '<p>&quot; onerror=&quot;alert(1)</p>'];
     }
 
+    public function testValidCitationsBecomeBadges(): void
+    {
+        $html = (new MarkdownSanitizer())->toHtml("Son **450 €** [1][3], no [2]. `x[1]`\n\n[1]: https://malo.example", [1, 3]);
+
+        self::assertSame(2, substr_count($html, '<button'));
+        self::assertStringContainsString('<button type="button" class="citation" data-action="citations#show" data-citations-number-param="1" aria-label="Ver la fuente 1">[1]</button><button', $html);
+        self::assertStringContainsString('</button>, no [2]. <code>x[1]</code>', $html);
+        self::assertStringNotContainsString('malo.example', $html);
+    }
+
     public function testInfoStringOfACodeBlockCannotAddAttributes(): void
     {
         $html = self::html("```x\" onclick=\"alert(1)\ncódigo\n```");

@@ -11,5 +11,5 @@ interface ConversationReadModel
     /**
      * Conversaciones del propio usuario, nunca de otros.
      */
-    public function list(SecurityContext $actor, int $page, int $perPage): ConversationPage;
+    public function list(SecurityContext $actor, int $page, int $perPage, string $search = ''): ConversationPage;
 }

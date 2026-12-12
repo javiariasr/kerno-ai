@@ -9,6 +9,7 @@
         <a class="brand" href="{{ path('document_index') }}">Kerno</a>
         {% set route = app.request.attributes.get('_route', '') %}
         <nav class="admin-nav" aria-label="Principal">
+            <a href="{{ path('chat_index') }}" data-test="nav-chat"{% if route starts with 'chat_' %} aria-current="page"{% endif %}>Chat</a>
             <a href="{{ path('document_index') }}" data-test="nav-documents"{% if route starts with 'document_' %} aria-current="page"{% endif %}>Documentos</a>
             {% if is_granted('ROLE_MANAGER') %}
                 <a href="{{ path('source_index') }}" data-test="nav-sources"{% if route starts with 'source_' %} aria-current="page"{% endif %}>Carpetas vinculadas</a>

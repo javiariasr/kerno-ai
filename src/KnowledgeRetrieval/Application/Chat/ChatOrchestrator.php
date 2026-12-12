@@ -184,7 +184,7 @@ final readonly class ChatOrchestrator
                 return;
             }
             if (null === $prompt) {
-                yield $this->finished($opened->message);
+                yield $this->finished($opened->message, $sources);
 
                 return;
             }
@@ -215,7 +215,7 @@ final readonly class ChatOrchestrator
                 ? $this->interrupt($opened, $raw, $sources, self::elapsedMs($startedAt))
                 : $this->complete($opened, $raw, $sources, $metrics);
             $isClosed = true;
-            yield $isSaved ? $this->finished($opened->message, true === $metrics?->truncated) : new AnswerDiscarded();
+            yield $isSaved ? $this->finished($opened->message, $sources, true === $metrics?->truncated) : new AnswerDiscarded();
         } catch (\Throwable $e) {
             if (!$isClosed) {
                 $isClosed = true;
@@ -412,12 +412,15 @@ final readonly class ChatOrchestrator
         return array_values($documents);
     }
 
-    private function finished(Message $answer, bool $isTruncated = false): AnswerFinished
+    /**
+     * @param array<int, RetrievedChunk> $sources
+     */
+    private function finished(Message $answer, array $sources, bool $isTruncated = false): AnswerFinished
     {
         return new AnswerFinished(
             $answer->status(),
-            $this->renderer->toHtml($answer->content()),
-            array_map(static fn (Citation $citation): SourceView => SourceView::cited($citation, true), $answer->citations()),
+            $this->renderer->toHtml($answer->content(), array_column($answer->citations(), 'index')),
+            array_map(static fn (Citation $citation): SourceView => SourceView::cited($citation, $sources[$citation->index]->staleWarning), $answer->citations()),
             $isTruncated,
         );
     }

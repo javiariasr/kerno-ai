@@ -20,7 +20,8 @@ interface ChunkCitationReader
      * @param list<SourceDocumentId>   $documentIds
      * @param list<SourceDepartmentId> $authorizedDepartments
      *
-     * @return list<SourceDocumentId>
+     * @return array<string, bool> id del documento => si su último reproceso
+     *                             falló y puede haber una versión más reciente
      */
     public function stillAvailable(array $documentIds, array $authorizedDepartments): array;
 }

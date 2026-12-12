@@ -1,0 +1,88 @@
+{% extends 'app/base.html.twig' %}
+
+{% block title %}{{ conversation ? conversation.title ~ ' · ' }}Chat · Kerno{% endblock %}
+
+{% block stylesheets %}
+    {# Al volver atrás, Turbo mostraría una copia con la respuesta a medias. #}
+    <meta name="turbo-cache-control" content="no-cache">
+{% endblock %}
+
+{% macro question(text) %}
+    <article class="message is-question" data-test="question"><p data-chat-stream-question>{{ text }}</p></article>
+{% endmacro %}
+
+{% block content %}
+<div class="chat"
+     data-controller="chat-stream"
+     data-chat-stream-url-value="{{ path('chat_stream') }}"
+     data-chat-stream-csrf-token-value="{{ csrf_token(csrf_token_id) }}"
+     data-chat-stream-conversation-id-value="{{ conversation ? conversation.id }}">
+    {{ component('ConversationSidebar', {currentId: conversation ? conversation.id : '', 'data-chat-stream-target': 'sidebar'}) }}
+
+    <section class="chat-main" aria-label="Conversación">
+        <header class="chat-header">
+            <h1 data-chat-stream-target="title">{{ conversation ? conversation.title : 'Nueva conversación' }}</h1>
+            {% if departments|length > 1 %}
+                <label>Buscar en
+                    <select data-chat-stream-target="department" data-test="department">
+                        <option value="">Todos mis departamentos</option>
+                        {% for department in departments %}
+                            <option value="{{ department.id }}">{{ department.name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+            {% elseif departments|length == 1 %}
+                <span class="muted" data-test="department">{{ departments|first.name }}</span>
+            {% endif %}
+        </header>
+
+        <div class="chat-thread" data-chat-stream-target="thread">
+            {% if conversation %}
+                {% if conversation.hasEarlierMessages %}
+                    <p class="muted" data-test="earlier">Solo se muestran los últimos mensajes.</p>
+                {% endif %}
+                {% for message in conversation.messages %}
+                    {% if message.role.value == 'user' %}
+                        {{ _self.question(message.text) }}
+                    {% else %}
+                        <article class="message is-answer" data-controller="citations" data-status="{{ message.status.value }}" data-test="message">
+                            {% if message.isHidden %}
+                                <p class="message-notice" data-test="hidden">Esta respuesta no se muestra porque ya no tienes acceso a alguno de los departamentos de sus fuentes.</p>
+                            {% else %}
+                                {{ include('@KnowledgeRetrieval/chat/_answer.html.twig', {status: message.status.value, html: message.html, sources: message.sources}, with_context: false) }}
+                            {% endif %}
+                        </article>
+                    {% endif %}
+                {% endfor %}
+            {% else %}
+                <p class="empty" data-chat-stream-target="welcome">Pregunta sobre la documentación de tus departamentos. Cada respuesta indica de qué documentos sale.</p>
+            {% endif %}
+        </div>
+
+        {% if departments is empty %}
+            <p class="alert is-error" data-test="no-departments">No perteneces a ningún departamento activo, así que no hay documentación que consultar.</p>
+        {% else %}
+            <form class="chat-form" data-action="submit->chat-stream#send" data-chat-stream-target="form" data-turbo="false">
+                <textarea rows="3" maxlength="{{ max_length }}" required aria-label="Pregunta"
+                          placeholder="Escribe tu pregunta. Intro envía; Mayús + Intro, nueva línea."
+                          data-chat-stream-target="input" data-action="keydown.enter->chat-stream#sendWithEnter"></textarea>
+                <button type="submit" class="button" data-chat-stream-target="submit" data-test="send">Enviar</button>
+                <button type="button" class="button is-secondary" hidden data-chat-stream-target="stop" data-action="chat-stream#stop" data-test="stop">Detener generación</button>
+            </form>
+        {% endif %}
+    </section>
+
+    <template data-chat-stream-target="questionTemplate">{{ _self.question('') }}</template>
+    <template data-chat-stream-target="answerTemplate">
+        <article class="message is-answer" data-controller="citations">
+            <p class="message-label" role="status" data-part="status"></p>
+            <div class="answer-draft" data-part="draft"></div>
+            <div data-part="sources"></div>
+        </article>
+    </template>
+    <template data-chat-stream-target="errorTemplate">
+        <p class="message-notice is-error" role="alert"></p>
+        <button type="button" class="button is-small is-secondary" data-action="chat-stream#retry">Reintentar</button>
+    </template>
+</div>
+{% endblock %}

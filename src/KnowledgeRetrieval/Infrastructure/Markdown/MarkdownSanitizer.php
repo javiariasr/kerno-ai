@@ -16,13 +16,20 @@ use League\CommonMark\MarkdownConverter;
  * Markdown del modelo a HTML seguro (D34). El modelo puede repetir lo que un
  * documento malicioso le pida, así que su salida se trata como texto ajeno:
  * el HTML se muestra escapado y no se genera ningún enlace ni imagen, tampoco
- * a direcciones internas. Listas, tablas, énfasis y código sí.
+ * a direcciones internas. Listas, tablas, énfasis y código sí. Las citas
+ * válidas se convierten en insignias que abren la fuente en la propia página.
  */
 final readonly class MarkdownSanitizer implements AnswerRenderer
 {
-    private MarkdownConverter $converter;
+    public function toHtml(string $markdown, array $citations = []): string
+    {
+        return trim(self::converter($citations)->convert(mb_scrub($markdown, 'UTF-8'))->getContent());
+    }
 
-    public function __construct()
+    /**
+     * @param list<int> $citations
+     */
+    private static function converter(array $citations): MarkdownConverter
     {
         $environment = new Environment([
             'html_input' => 'escape',
@@ -36,11 +43,9 @@ final readonly class MarkdownSanitizer implements AnswerRenderer
         $environment->addRenderer(Link::class, new TextOnlyLinkRenderer(), 100);
         $environment->addRenderer(Image::class, new TextOnlyLinkRenderer(), 100);
 
-        $this->converter = new MarkdownConverter($environment);
-    }
+        $environment->addInlineParser(new CitationReferenceParser($citations), 1000);
+        $environment->addRenderer(CitationReference::class, new CitationReferenceRenderer());
 
-    public function toHtml(string $markdown): string
-    {
-        return trim($this->converter->convert(mb_scrub($markdown, 'UTF-8'))->getContent());
+        return new MarkdownConverter($environment);
     }
 }

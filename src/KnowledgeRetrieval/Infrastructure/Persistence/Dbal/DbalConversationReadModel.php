@@ -18,12 +18,19 @@ final readonly class DbalConversationReadModel implements ConversationReadModel
     ) {
     }
 
-    public function list(SecurityContext $actor, int $page, int $perPage): ConversationPage
+    public function list(SecurityContext $actor, int $page, int $perPage, string $search = ''): ConversationPage
     {
-        $total = DbalRow::int($this->connection->fetchOne('SELECT count(*) FROM chat_conversations WHERE user_id = :user', ['user' => $actor->userId]));
+        $where = 'user_id = :user';
+        $params = ['user' => $actor->userId];
+        if ('' !== trim($search)) {
+            $where .= ' AND unaccent(title) ILIKE unaccent(:pattern)';
+            $params['pattern'] = DbalRow::likePattern(trim($search));
+        }
+
+        $total = DbalRow::int($this->connection->fetchOne('SELECT count(*) FROM chat_conversations WHERE '.$where, $params));
         $rows = $this->connection->fetchAllAssociative(
-            \sprintf('SELECT id, title, created_at, updated_at FROM chat_conversations WHERE user_id = :user ORDER BY updated_at DESC, id DESC LIMIT %d OFFSET %d', $perPage, ($page - 1) * $perPage),
-            ['user' => $actor->userId],
+            \sprintf('SELECT id, title, created_at, updated_at FROM chat_conversations WHERE %s ORDER BY updated_at DESC, id DESC LIMIT %d OFFSET %d', $where, $perPage, ($page - 1) * $perPage),
+            $params,
         );
 
         return new ConversationPage(

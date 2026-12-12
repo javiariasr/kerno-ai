@@ -5,3 +5,4 @@ twig_component:
     defaults:
         App\IdentityAccess\Infrastructure\Ui\Component\: '@IdentityAccess/components/'
         App\DocumentIngestion\Infrastructure\Ui\Component\: '@DocumentIngestion/components/'
+        App\KnowledgeRetrieval\Infrastructure\Ui\Component\: '@KnowledgeRetrieval/components/'

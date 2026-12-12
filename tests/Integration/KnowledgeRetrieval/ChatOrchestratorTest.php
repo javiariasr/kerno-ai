@@ -29,6 +29,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
 
 final class ChatOrchestratorTest extends ChatTestCase
 {
+    private const string BADGE = '<button type="button" class="citation" data-action="citations#show" data-citations-number-param="1" aria-label="Ver la fuente 1">[1]</button>';
+
     // Respuesta completa
 
     public function testAnswersWithCitationsAndStoresTheMetrics(): void
@@ -50,7 +52,7 @@ final class ChatOrchestratorTest extends ChatTestCase
         self::assertSame([1, 'Tarifas.pdf', 'Página 4', self::FEE], [$found->sources[0]->index, $found->sources[0]->title, $found->sources[0]->location, $found->sources[0]->excerpt]);
         self::assertInstanceOf(AnswerFinished::class, $finished);
         self::assertSame(MessageStatus::Completed, $finished->status);
-        self::assertSame('<p><strong>Cuesta</strong> 520 euros [1] &lt;script&gt;alert(1)&lt;/script&gt;.</p>', $finished->html);
+        self::assertSame('<p><strong>Cuesta</strong> 520 euros '.self::BADGE.' &lt;script&gt;alert(1)&lt;/script&gt;.</p>', $finished->html);
         self::assertFalse($finished->isTruncated);
 
         $messages = $this->conversation($started->conversationId)->messages;
@@ -250,7 +252,7 @@ final class ChatOrchestratorTest extends ChatTestCase
 
         $finished = $this->last($events);
         self::assertInstanceOf(AnswerFinished::class, $finished);
-        self::assertSame([MessageStatus::Interrupted, '<p>Cuesta 520 euros [1] al mes</p>'], [$finished->status, $finished->html]);
+        self::assertSame([MessageStatus::Interrupted, '<p>Cuesta 520 euros '.self::BADGE.' al mes</p>'], [$finished->status, $finished->html]);
         $answer = $this->conversation(self::conversationOf($events))->messages[1];
         self::assertSame([MessageStatus::Interrupted, $finished->html], [$answer->status, $answer->html]);
         self::assertCount(1, $answer->sources);

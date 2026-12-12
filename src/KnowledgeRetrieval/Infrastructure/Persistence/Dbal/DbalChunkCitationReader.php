@@ -29,8 +29,8 @@ final readonly class DbalChunkCitationReader implements ChunkCitationReader
             return [];
         }
 
-        $ids = $this->connection->fetchFirstColumn(
-            'SELECT DISTINCT document_id FROM searchable_chunks WHERE document_id IN (:documents) AND department_id IN (:departments)',
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT DISTINCT document_id, last_reprocess_failed FROM searchable_chunks WHERE document_id IN (:documents) AND department_id IN (:departments)',
             [
                 'documents' => array_map(static fn (SourceDocumentId $id): string => $id->value, $documentIds),
                 'departments' => array_map(static fn (SourceDepartmentId $id): string => $id->value, $authorizedDepartments),
@@ -38,6 +38,11 @@ final readonly class DbalChunkCitationReader implements ChunkCitationReader
             ['documents' => ArrayParameterType::STRING, 'departments' => ArrayParameterType::STRING],
         );
 
-        return array_map(static fn (mixed $id): SourceDocumentId => new SourceDocumentId(DbalRow::string($id)), $ids);
+        $available = [];
+        foreach ($rows as $row) {
+            $available[DbalRow::string($row['document_id'])] = DbalRow::bool($row['last_reprocess_failed']);
+        }
+
+        return $available;
     }
 }

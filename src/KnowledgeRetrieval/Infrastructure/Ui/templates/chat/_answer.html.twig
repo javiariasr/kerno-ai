@@ -1,0 +1,30 @@
+{#
+    Respuesta terminada. La usan el historial y los eventos done y error.
+    html ya viene saneado de MarkdownSanitizer; es lo único que se imprime sin
+    escapar.
+#}
+{% if lexical_only|default(false) %}
+    <p class="message-notice" data-test="lexical-only">La búsqueda por significado no está disponible y solo se ha buscado por palabras: puede faltar información.</p>
+{% endif %}
+{% if html is not empty %}
+    <div class="answer" data-test="answer">{{ html|raw }}</div>
+{% endif %}
+{% if status == 'interrupted' %}
+    <p class="message-label" data-test="interrupted">Generación detenida</p>
+{% elseif status == 'failed' %}
+    <p class="message-notice is-error" data-test="failed">
+        {{ failure|default('No se pudo generar la respuesta.') }}
+        {% if sources is not empty %}Estos son los fragmentos encontrados.{% endif %}
+    </p>
+    <button type="button" class="button is-small is-secondary" data-action="chat-stream#retry" data-test="retry">Reintentar</button>
+{% elseif status == 'streaming' %}
+    <p class="message-notice" data-test="streaming">Esta respuesta aún se está generando. <a href="">Actualizar</a></p>
+{% endif %}
+{% if is_truncated|default(false) %}
+    <p class="message-notice" data-test="truncated">La respuesta ha llegado a su longitud máxima y puede estar incompleta.</p>
+{% endif %}
+{{ include('@KnowledgeRetrieval/chat/_sources.html.twig', {
+    sources: sources,
+    title: status == 'failed' ? 'Fuentes encontradas' : 'Fuentes citadas',
+    is_open: status == 'failed',
+}, with_context: false) }}

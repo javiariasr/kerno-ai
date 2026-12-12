@@ -16,6 +16,6 @@ final readonly class ListConversationsHandler
 
     public function __invoke(ListConversations $query): ConversationPage
     {
-        return $this->conversations->list($query->actor, $query->page, $query->perPage);
+        return $this->conversations->list($query->actor, $query->page, $query->perPage, $query->search);
     }
 }

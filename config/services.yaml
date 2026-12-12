@@ -103,7 +103,7 @@ when@test:
         App\Tests\Support\KnowledgeRetrieval\FakeChatCompletionStream: { public: true }
         App\KnowledgeRetrieval\Domain\Search\QueryEmbedder: '@App\Tests\Support\KnowledgeRetrieval\FakeQueryEmbedder'
         App\KnowledgeRetrieval\Domain\Completion\ChatCompletionStream: '@App\Tests\Support\KnowledgeRetrieval\FakeChatCompletionStream'
-        # Ningún servicio lo recibe hasta que exista el controlador del chat.
+        # Público para que los tests lo usen sin pasar por el controlador.
         test.chat_orchestrator: { alias: App\KnowledgeRetrieval\Application\Chat\ChatOrchestrator, public: true }
 
         # El adaptador real de Drive y el cifrado no los usa ningún servicio

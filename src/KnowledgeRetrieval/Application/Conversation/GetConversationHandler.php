@@ -13,7 +13,6 @@ use App\KnowledgeRetrieval\Domain\Conversation\ConversationRepository;
 use App\KnowledgeRetrieval\Domain\Conversation\Message;
 use App\KnowledgeRetrieval\Domain\Conversation\MessageRole;
 use App\KnowledgeRetrieval\Domain\Search\SourceDepartmentId;
-use App\KnowledgeRetrieval\Domain\Search\SourceDocumentId;
 use Symfony\Component\Messenger\Attribute\AsMessageHandler;
 
 #[AsMessageHandler(bus: 'query.bus')]
@@ -47,9 +46,9 @@ final readonly class GetConversationHandler
                 !$message->isVisibleWith($departments) => MessageView::hidden($message),
                 default => MessageView::answer(
                     $message,
-                    $this->renderer->toHtml($message->content()),
+                    $this->renderer->toHtml($message->content(), array_column($message->citations(), 'index')),
                     array_map(
-                        static fn (Citation $citation): SourceView => SourceView::cited($citation, isset($available[$citation->documentId->value])),
+                        static fn (Citation $citation): SourceView => SourceView::cited($citation, $available[$citation->documentId->value] ?? null),
                         $message->citations(),
                     ),
                 ),
@@ -62,7 +61,7 @@ final readonly class GetConversationHandler
      * @param list<Message>            $messages
      * @param list<SourceDepartmentId> $departments
      *
-     * @return array<string, true>
+     * @return array<string, bool> como ChunkCitationReader::stillAvailable()
      */
     private function availableDocuments(array $messages, array $departments): array
     {
@@ -73,9 +72,6 @@ final readonly class GetConversationHandler
             }
         }
 
-        return array_fill_keys(
-            array_map(static fn (SourceDocumentId $id): string => $id->value, $this->citations->stillAvailable(array_values($cited), $departments)),
-            true,
-        );
+        return $this->citations->stillAvailable(array_values($cited), $departments);
     }
 }

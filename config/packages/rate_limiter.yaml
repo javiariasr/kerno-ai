@@ -1,0 +1,8 @@
+# yaml-language-server: $schema=../schema.json
+rate_limiter:
+    # Preguntas al chat por usuario: cada una ocupa el modelo de IA, que
+    # comparten todos.
+    chat_stream:
+        policy: sliding_window
+        limit: 10
+        interval: '1 minute'

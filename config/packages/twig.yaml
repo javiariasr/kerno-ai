@@ -5,6 +5,7 @@ twig:
         # Plantillas de cada módulo, junto a su capa Infrastructure.
         '%kernel.project_dir%/src/IdentityAccess/Infrastructure/Ui/templates': IdentityAccess
         '%kernel.project_dir%/src/DocumentIngestion/Infrastructure/Ui/templates': DocumentIngestion
+        '%kernel.project_dir%/src/KnowledgeRetrieval/Infrastructure/Ui/templates': KnowledgeRetrieval
 
 when@test:
     twig:

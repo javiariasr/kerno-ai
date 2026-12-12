@@ -14,3 +14,9 @@ live_component_documents:
     resource: '@LiveComponentBundle/config/routes.php'
     prefix: '/documents/_components'
     name_prefix: 'documents_'
+
+# Componentes del chat, también para cualquier usuario autenticado.
+live_component_chat:
+    resource: '@LiveComponentBundle/config/routes.php'
+    prefix: '/chat/_components'
+    name_prefix: 'chat_'
