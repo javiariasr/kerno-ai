@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\KnowledgeRetrieval\Infrastructure\Markdown;
 
+use App\KnowledgeRetrieval\Application\Chat\AnswerRenderer;
 use League\CommonMark\Environment\Environment;
 use League\CommonMark\Extension\CommonMark\CommonMarkCoreExtension;
 use League\CommonMark\Extension\CommonMark\Node\Inline\Image;
@@ -17,7 +18,7 @@ use League\CommonMark\MarkdownConverter;
  * el HTML se muestra escapado y no se genera ningún enlace ni imagen, tampoco
  * a direcciones internas. Listas, tablas, énfasis y código sí.
  */
-final readonly class MarkdownSanitizer
+final readonly class MarkdownSanitizer implements AnswerRenderer
 {
     private MarkdownConverter $converter;
 

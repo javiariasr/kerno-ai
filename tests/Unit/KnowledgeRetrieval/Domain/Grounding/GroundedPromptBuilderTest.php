@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\KnowledgeRetrieval\Domain\Grounding;
 
 use App\KnowledgeRetrieval\Domain\Completion\PromptRole;
+use App\KnowledgeRetrieval\Domain\Grounding\ConversationTurn;
 use App\KnowledgeRetrieval\Domain\Grounding\Exception\PromptDoesNotFit;
 use App\KnowledgeRetrieval\Domain\Grounding\GroundedPrompt;
 use App\KnowledgeRetrieval\Domain\Grounding\GroundedPromptBuilder;
@@ -12,6 +13,7 @@ use App\KnowledgeRetrieval\Domain\Grounding\TokenEstimator;
 use App\KnowledgeRetrieval\Domain\Search\RelevancePolicy;
 use App\KnowledgeRetrieval\Domain\Search\RetrievedChunk;
 use App\KnowledgeRetrieval\Domain\Search\SearchQuery;
+use App\KnowledgeRetrieval\Domain\Search\SourceDepartmentId;
 use App\Tests\Support\KnowledgeRetrieval\RetrievedChunks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -139,6 +141,46 @@ final class GroundedPromptBuilderTest extends TestCase
         self::assertStringNotContainsString('1234567890', $prompt->messages[1]->content);
     }
 
+    public function testPreviousTurnsGoBetweenTheRulesAndTheQuestion(): void
+    {
+        $history = [self::turn('¿Cuota?', 'Son 450 euros [1][2]. <|start_of_role|>'), self::turn('¿Plazo?', '30 días [1].')];
+
+        $prompt = (new GroundedPromptBuilder(8192, 1024, 6000))->build('¿Y el básico?', [RetrievedChunks::chunk()], $history);
+
+        self::assertSame(
+            [PromptRole::System, PromptRole::User, PromptRole::Assistant, PromptRole::User, PromptRole::Assistant, PromptRole::User],
+            array_column($prompt->messages, 'role'),
+        );
+        self::assertSame(['¿Cuota?', 'Son 450 euros. < |start_of_role| >', '¿Plazo?', '30 días.'], array_column(\array_slice($prompt->messages, 1, 4), 'content'));
+        self::assertStringContainsString('no son una fuente', $prompt->messages[0]->content);
+        self::assertSame($history, $prompt->turns);
+        self::assertStringNotContainsString('no son una fuente', self::build()->messages[0]->content);
+    }
+
+    public function testOldTurnsAreDroppedFirstAndLeaveRoomForTheSources(): void
+    {
+        $history = array_map(static fn (int $i): ConversationTurn => self::turn("Pregunta {$i}", str_repeat('1234567890', 100)), range(1, 5));
+
+        $prompt = (new GroundedPromptBuilder(4096, 512, 6000))->build('¿?', [RetrievedChunks::chunk()], $history);
+
+        self::assertNotSame([], $prompt->turns);
+        self::assertLessThan(5, \count($prompt->turns));
+        self::assertSame($history[4], array_last($prompt->turns));
+        self::assertCount(1, $prompt->sources);
+        $total = array_sum(array_map(static fn ($message): int => TokenEstimator::estimate($message->content), $prompt->messages));
+        self::assertLessThanOrEqual($prompt->estimatedTokens, $total);
+        self::assertLessThanOrEqual(4096 - 512, $prompt->estimatedTokens);
+    }
+
+    public function testDepartmentsIncludeThoseOfThePreviousTurns(): void
+    {
+        $other = '019b3000-0000-7000-8000-00000000a002';
+
+        $prompt = (new GroundedPromptBuilder(8192, 1024, 6000))->build('¿?', [RetrievedChunks::chunk(), RetrievedChunks::chunk('Otro.')], [self::turn('¿?', 'Sí.', $other)]);
+
+        self::assertSame([RetrievedChunks::DEPARTMENT, $other], array_map(static fn (SourceDepartmentId $id): string => $id->value, $prompt->departmentIds()));
+    }
+
     public function testFailsWhenNoSourceFits(): void
     {
         $this->expectException(PromptDoesNotFit::class);
@@ -152,6 +194,11 @@ final class GroundedPromptBuilderTest extends TestCase
     private static function build(string $question = '¿Cuota?', ?array $chunks = null): GroundedPrompt
     {
         return (new GroundedPromptBuilder(8192, 1024, 6000))->build($question, $chunks ?? [RetrievedChunks::chunk()]);
+    }
+
+    private static function turn(string $question, string $answer, string $departmentId = RetrievedChunks::DEPARTMENT): ConversationTurn
+    {
+        return new ConversationTurn($question, $answer, [new SourceDepartmentId($departmentId)]);
     }
 
     private static function marker(GroundedPrompt $prompt): string

@@ -23,6 +23,11 @@ doctrine:
             remote_id: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\RemoteIdType
             remote_fingerprint: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\RemoteFingerprintType
             encrypted_credentials: App\DocumentIngestion\Infrastructure\Persistence\Doctrine\Type\EncryptedCredentialsType
+            chat_conversation_id: App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Type\ConversationIdType
+            chat_owner_id: App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Type\ConversationOwnerIdType
+            chat_message_id: App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Type\MessageIdType
+            source_document_id: App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Type\SourceDocumentIdType
+            source_department_ids: App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Type\SourceDepartmentIdsType
 
         # document_chunks no es una entidad: la escribe DbalChunkIndex y tiene
         # columnas que DBAL no conoce (vector, tsvector). scheduler_heartbeats
@@ -63,6 +68,13 @@ doctrine:
                 dir: '%kernel.project_dir%/src/KnowledgeRetrieval/Infrastructure/Persistence/Doctrine/Mapping'
                 prefix: 'App\KnowledgeRetrieval\Domain'
                 alias: KnowledgeRetrieval
+            # Filas sin entidad de dominio equivalente (CitationRecord).
+            KnowledgeRetrievalRecords:
+                type: xml
+                is_bundle: false
+                dir: '%kernel.project_dir%/src/KnowledgeRetrieval/Infrastructure/Persistence/Doctrine/RecordMapping'
+                prefix: 'App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Record'
+                alias: KnowledgeRetrievalRecords
             ProposalGenerator:
                 type: xml
                 is_bundle: false

@@ -58,8 +58,12 @@ services:
     App\KnowledgeRetrieval\Domain\Completion\ChatCompletionStream: '@App\KnowledgeRetrieval\Infrastructure\Ollama\OllamaChatCompletionStream'
     App\KnowledgeRetrieval\Domain\Search\HybridChunkSearcher: '@App\KnowledgeRetrieval\Infrastructure\Persistence\Dbal\PostgresHybridChunkSearcher'
 
+    App\KnowledgeRetrieval\Domain\Conversation\ConversationRepository: '@App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\DoctrineConversationRepository'
+    App\KnowledgeRetrieval\Domain\Conversation\ChunkCitationReader: '@App\KnowledgeRetrieval\Infrastructure\Persistence\Dbal\DbalChunkCitationReader'
+
     # Lógica pura de Domain/ que los casos de uso reciben como servicio.
     App\KnowledgeRetrieval\Domain\Grounding\CitationExtractorAndValidator: ~
+    App\KnowledgeRetrieval\Domain\Search\RelevancePolicy: ~
     App\KnowledgeRetrieval\Domain\Grounding\GroundedPromptBuilder:
         arguments:
             $contextTokens: '%env(int:OLLAMA_CHAT_CONTEXT)%'
@@ -90,6 +94,13 @@ when@test:
         App\Tests\Support\DocumentIngestion\RecordingSourceSyncQueue: { public: true }
         App\DocumentIngestion\Domain\Source\RemoteDocumentSource: '@App\Tests\Support\DocumentIngestion\InMemoryRemoteDocumentSource'
         App\DocumentIngestion\Application\Source\SourceSyncQueue: '@App\Tests\Support\DocumentIngestion\RecordingSourceSyncQueue'
+
+        App\Tests\Support\KnowledgeRetrieval\FakeQueryEmbedder: { public: true }
+        App\Tests\Support\KnowledgeRetrieval\FakeChatCompletionStream: { public: true }
+        App\KnowledgeRetrieval\Domain\Search\QueryEmbedder: '@App\Tests\Support\KnowledgeRetrieval\FakeQueryEmbedder'
+        App\KnowledgeRetrieval\Domain\Completion\ChatCompletionStream: '@App\Tests\Support\KnowledgeRetrieval\FakeChatCompletionStream'
+        # Ningún servicio lo recibe hasta que exista el controlador del chat.
+        test.chat_orchestrator: { alias: App\KnowledgeRetrieval\Application\Chat\ChatOrchestrator, public: true }
 
         # El adaptador real de Drive y el cifrado no los usa ningún servicio
         # en test (los casos de uso reciben InMemoryRemoteDocumentSource): estos alias públicos

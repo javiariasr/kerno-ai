@@ -14,6 +14,32 @@ interface ConversationRepository
 
     public function saveMessage(Message $message): void;
 
+    /**
+     * Impide, hasta que termine la transacción, que otra petición del mismo
+     * usuario empiece una respuesta: comprobar y crear quedan en un solo paso.
+     */
+    public function lockNewAnswers(ConversationOwnerId $owner): void;
+
+    public function hasAnswerInProgress(ConversationOwnerId $owner): bool;
+
+    /**
+     * Marca como failed las respuestas en curso creadas antes de $before: su
+     * proceso murió sin cerrarlas y bloquearían al usuario para siempre.
+     */
+    public function failStaleAnswers(ConversationOwnerId $owner, \DateTimeImmutable $before): void;
+
+    /**
+     * Bloquea la respuesta hasta el final de la transacción. False si ya no
+     * está en curso: se borró su conversación o se dio por abandonada.
+     */
+    public function lockOpenAnswer(MessageId $id): bool;
+
+    /**
+     * Marca la respuesta como failed si sigue en curso, sin pasar por la
+     * entidad: se usa tras un error inesperado, cuando puede estar a medias.
+     */
+    public function failOpenAnswer(MessageId $id): void;
+
     public function ofId(ConversationId $id, ConversationOwnerId $owner): ?Conversation;
 
     public function messageOfId(MessageId $id, ConversationOwnerId $owner): ?Message;
@@ -29,4 +55,6 @@ interface ConversationRepository
      * Elimina la conversación con sus mensajes y citas, sin dejar copia.
      */
     public function delete(Conversation $conversation): void;
+
+    public function countMessages(ConversationId $id): int;
 }

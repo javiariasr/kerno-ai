@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <!-- La FK a users la añade KnowledgeRetrievalSchemaListener: User es una
+         entidad de IdentityAccess y no se puede asociar desde aquí. -->
+    <entity name="App\KnowledgeRetrieval\Domain\Conversation\Conversation" table="chat_conversations">
+        <indexes>
+            <index name="idx_chat_conversations_user_updated" columns="user_id,updated_at"/>
+        </indexes>
+
+        <id name="id" type="chat_conversation_id"/>
+
+        <field name="userId" column="user_id" type="chat_owner_id"/>
+        <field name="title" type="string" length="80"/>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+        <field name="updatedAt" column="updated_at" type="datetimetz_immutable"/>
+    </entity>
+
+</doctrine-mapping>

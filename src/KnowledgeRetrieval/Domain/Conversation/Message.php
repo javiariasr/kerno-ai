@@ -123,10 +123,20 @@ final class Message
         $this->finishWithText(MessageStatus::Interrupted, $partialContent, $citations, $model, $generationMs);
     }
 
-    public function fail(): void
+    /**
+     * Sin texto, pero con las fuentes encontradas como citas: el usuario puede
+     * consultarlas o repetir la pregunta.
+     *
+     * @param list<Citation> $sources
+     */
+    public function fail(array $sources = []): void
     {
         $this->assertCanBecome(MessageStatus::Failed);
+        if ([] !== $sources && [] === $this->departmentIds) {
+            throw InvalidMessage::withoutSources();
+        }
         $this->status = MessageStatus::Failed;
+        $this->citations = $sources;
     }
 
     /**

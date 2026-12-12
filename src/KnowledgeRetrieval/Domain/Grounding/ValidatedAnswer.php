@@ -8,7 +8,7 @@ use App\KnowledgeRetrieval\Domain\Conversation\Citation;
 
 /**
  * Respuesta que se puede mostrar y guardar. Sin citas es siempre el rechazo
- * canónico.
+ * canónico, salvo si se cortó a mitad (CitationExtractorAndValidator::partial).
  */
 final readonly class ValidatedAnswer
 {

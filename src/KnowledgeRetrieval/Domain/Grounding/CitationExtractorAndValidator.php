@@ -26,6 +26,37 @@ final class CitationExtractorAndValidator
      */
     public function validate(string $answer, array $sources): ValidatedAnswer
     {
+        [$content, $cited, $discarded] = self::resolve($answer, $sources);
+
+        $isRefusal = self::isRefusal($content);
+        if ([] === $cited || $isRefusal || '' === self::withoutMarkers($content)) {
+            return new ValidatedAnswer(RelevancePolicy::REFUSAL, [], $discarded, !$isRefusal);
+        }
+
+        return new ValidatedAnswer($content, self::citations($cited, $sources), $discarded);
+    }
+
+    /**
+     * Respuesta cortada a mitad. Conserva el texto aunque no cite nada: las
+     * citas podían venir después.
+     *
+     * @param array<int, RetrievedChunk> $sources
+     */
+    public function partial(string $answer, array $sources): ValidatedAnswer
+    {
+        // El corte puede dejar una cita sin cerrar: «520 euros [1».
+        [$content, $cited, $discarded] = self::resolve(preg_replace('/\[[\d\s,;–-]*$/uD', '', $answer) ?? '', $sources);
+
+        return new ValidatedAnswer($content, self::citations($cited, $sources), $discarded);
+    }
+
+    /**
+     * @param array<int, RetrievedChunk> $sources
+     *
+     * @return array{string, list<int>, list<int>} texto, números citados y descartados
+     */
+    private static function resolve(string $answer, array $sources): array
+    {
         $cited = [];
         $discarded = [];
         $content = preg_replace_callback(self::MARKER, static function (array $match) use ($sources, &$cited, &$discarded): string {
@@ -40,20 +71,22 @@ final class CitationExtractorAndValidator
 
             return [] === $valid ? '' : $match['space'].'['.implode('][', array_keys($valid)).']';
         }, $answer) ?? '';
-        $content = trim($content);
 
         ksort($cited);
         ksort($discarded);
-        $isRefusal = self::isRefusal($content);
-        if ([] === $cited || $isRefusal || '' === self::withoutMarkers($content)) {
-            return new ValidatedAnswer(RelevancePolicy::REFUSAL, [], array_keys($discarded), !$isRefusal);
-        }
 
-        return new ValidatedAnswer(
-            $content,
-            array_map(static fn (int $number): Citation => Citation::fromChunk($number, $sources[$number]), array_keys($cited)),
-            array_keys($discarded),
-        );
+        return [trim($content), array_keys($cited), array_keys($discarded)];
+    }
+
+    /**
+     * @param list<int>                  $numbers
+     * @param array<int, RetrievedChunk> $sources
+     *
+     * @return list<Citation>
+     */
+    private static function citations(array $numbers, array $sources): array
+    {
+        return array_map(static fn (int $number): Citation => Citation::fromChunk($number, $sources[$number]), $numbers);
     }
 
     /**

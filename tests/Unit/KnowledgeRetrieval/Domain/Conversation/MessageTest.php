@@ -109,6 +109,21 @@ final class MessageTest extends TestCase
         self::assertSame('', $answer->content());
     }
 
+    public function testFailedAnswerKeepsTheSourcesFound(): void
+    {
+        $answer = self::retrieved();
+        $answer->fail([self::citation(1)]);
+
+        self::assertCount(1, $answer->citations());
+        self::assertFalse($answer->isVisibleWith([]));
+    }
+
+    public function testFailedAnswerCannotKeepSourcesWithoutTheirDepartments(): void
+    {
+        $this->expectException(InvalidMessage::class);
+        self::answer()->fail([self::citation(1)]);
+    }
+
     /**
      * @param \Closure(Message): void $finish
      * @param \Closure(Message): void $again

@@ -8,6 +8,7 @@ use App\KnowledgeRetrieval\Domain\Conversation\Citation;
 use App\KnowledgeRetrieval\Domain\Grounding\CitationExtractorAndValidator;
 use App\KnowledgeRetrieval\Domain\Grounding\ValidatedAnswer;
 use App\KnowledgeRetrieval\Domain\Search\RelevancePolicy;
+use App\KnowledgeRetrieval\Domain\Search\RetrievedChunk;
 use App\Tests\Support\KnowledgeRetrieval\RetrievedChunks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -104,13 +105,47 @@ final class CitationExtractorAndValidatorTest extends TestCase
         yield 'con una cita' => [RelevancePolicy::REFUSAL.' [1].'];
     }
 
+    /**
+     * @param list<int> $cited
+     */
+    #[DataProvider('partialAnswers')]
+    public function testPartialAnswerKeepsItsText(string $answer, string $content, array $cited): void
+    {
+        $result = (new CitationExtractorAndValidator())->partial($answer, self::sources());
+
+        self::assertSame($content, $result->content);
+        self::assertSame($cited, array_map(static fn (Citation $citation): int => $citation->index, $result->citations));
+        self::assertFalse($result->isReplaced);
+    }
+
+    /**
+     * @return iterable<string, array{string, string, list<int>}>
+     */
+    public static function partialAnswers(): iterable
+    {
+        yield 'sin citas todavía' => ['Son 450', 'Son 450', []];
+        yield 'con una' => ['Son 450 [1] al', 'Son 450 [1] al', [1]];
+        yield 'cortada dentro de una cita' => ['Son 450 [1] al mes [2', 'Son 450 [1] al mes', [1]];
+        yield 'cortada al abrir el corchete' => ['Son 450 [', 'Son 450', []];
+        yield 'inventada' => ['Son 450 [9] al', 'Son 450 al', []];
+        yield 'nada' => ['', '', []];
+    }
+
     private static function validate(string $answer): ValidatedAnswer
+    {
+        return (new CitationExtractorAndValidator())->validate($answer, self::sources());
+    }
+
+    /**
+     * @return array<int, RetrievedChunk>
+     */
+    private static function sources(): array
     {
         $sources = [];
         foreach ([1, 2, 3] as $number) {
             $sources[$number] = RetrievedChunks::chunk("Fuente {$number}.", title: "Documento {$number}.pdf");
         }
 
-        return (new CitationExtractorAndValidator())->validate($answer, $sources);
+        return $sources;
     }
 }

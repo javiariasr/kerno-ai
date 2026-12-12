@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <!-- Las citas no se mapean aquí: son Value Objects en un array, que
+         Doctrine no admite como colección. Las guarda y las lee
+         DoctrineConversationRepository con CitationRecord. Los CHECK solo
+         están en la migración. -->
+    <entity name="App\KnowledgeRetrieval\Domain\Conversation\Message" table="chat_messages">
+        <indexes>
+            <index name="idx_chat_messages_conversation_created" columns="conversation_id,created_at,id"/>
+            <!-- Respuestas en curso. El predicado está escrito como lo
+                 devuelve pg_get_expr. -->
+            <index name="idx_chat_messages_streaming" columns="conversation_id">
+                <options>
+                    <option name="where">((status)::text = 'streaming'::text)</option>
+                </options>
+            </index>
+        </indexes>
+
+        <id name="id" type="chat_message_id"/>
+
+        <field name="conversationId" column="conversation_id" type="chat_conversation_id"/>
+        <field name="role" type="string" length="20" enum-type="App\KnowledgeRetrieval\Domain\Conversation\MessageRole"/>
+        <field name="status" type="string" length="20" enum-type="App\KnowledgeRetrieval\Domain\Conversation\MessageStatus"/>
+        <field name="content" type="text"/>
+        <field name="model" type="string" length="100" nullable="true"/>
+        <field name="retrievalMs" column="retrieval_ms" type="integer" nullable="true"/>
+        <field name="generationMs" column="generation_ms" type="integer" nullable="true"/>
+        <field name="departmentIds" column="department_ids" type="source_department_ids">
+            <options>
+                <option name="jsonb">true</option>
+            </options>
+        </field>
+        <field name="createdAt" column="created_at" type="datetimetz_immutable"/>
+    </entity>
+
+</doctrine-mapping>

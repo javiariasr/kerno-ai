@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping
+                                      https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+
+    <!-- read-only: Doctrine nunca genera UPDATE, y un trigger lo bloquea en
+         la base de datos (D36). -->
+    <entity name="App\KnowledgeRetrieval\Infrastructure\Persistence\Doctrine\Record\CitationRecord" table="chat_citations" read-only="true">
+        <id name="messageId" column="message_id" type="chat_message_id"/>
+        <id name="index" column="citation_index" type="integer"/>
+
+        <field name="documentId" column="document_id" type="source_document_id"/>
+        <field name="documentTitle" column="document_title" type="string" length="255"/>
+        <field name="sourceType" column="source_type" type="string" length="20"/>
+        <field name="externalId" column="external_id" type="string" length="255" nullable="true"/>
+        <field name="locationLabel" column="location_label" type="text" nullable="true"/>
+        <field name="excerpt" type="text"/>
+        <field name="contentHash" column="content_hash" type="string" length="64">
+            <options>
+                <option name="fixed">true</option>
+            </options>
+        </field>
+        <field name="documentGeneration" column="document_generation" type="integer"/>
+    </entity>
+
+</doctrine-mapping>
