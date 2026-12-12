@@ -67,7 +67,9 @@ services:
 
     # Lógica pura de Domain/ que los casos de uso reciben como servicio.
     App\KnowledgeRetrieval\Domain\Grounding\CitationExtractorAndValidator: ~
-    App\KnowledgeRetrieval\Domain\Search\RelevancePolicy: ~
+    App\KnowledgeRetrieval\Domain\Search\RelevancePolicy:
+        arguments:
+            $threshold: '%env(float:CHAT_RELEVANCE_THRESHOLD)%'
     App\KnowledgeRetrieval\Domain\Grounding\GroundedPromptBuilder:
         arguments:
             $contextTokens: '%env(int:OLLAMA_CHAT_CONTEXT)%'

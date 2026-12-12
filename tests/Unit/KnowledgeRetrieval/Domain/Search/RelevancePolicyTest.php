@@ -9,6 +9,7 @@ use App\KnowledgeRetrieval\Domain\Search\RelevancePolicy;
 use App\Tests\Support\KnowledgeRetrieval\RetrievedChunks;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\Dotenv\Dotenv;
 
 final class RelevancePolicyTest extends TestCase
 {
@@ -33,6 +34,13 @@ final class RelevancePolicyTest extends TestCase
         yield 'por encima' => [0.82, false, true];
         yield 'sin similitud (solo léxica), sin código' => [null, false, false];
         yield 'sin similitud (solo léxica), con código' => [null, true, true];
+    }
+
+    public function testTheConfiguredThresholdIsTheCalibratedOne(): void
+    {
+        $values = (new Dotenv())->parse((string) file_get_contents(\dirname(__DIR__, 5).'/.env'));
+
+        self::assertSame(RelevancePolicy::DEFAULT_THRESHOLD, (float) ($values['CHAT_RELEVANCE_THRESHOLD'] ?? 0));
     }
 
     public function testOneRelevantChunkIsEnough(): void

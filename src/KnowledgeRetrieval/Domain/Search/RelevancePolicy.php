@@ -20,9 +20,12 @@ final readonly class RelevancePolicy
     public const string REFUSAL = 'No dispongo de información autorizada en la documentación accesible para responder a esta consulta';
 
     /**
-     * Medido con nomic-embed-text y 13 preguntas: 0,72 o más si la respuesta
-     * está en los documentos y 0,64 o menos si no. Depende del modelo de
-     * embeddings; se recalibra en el paso 7.
+     * Medido con nomic-embed-text sobre documentos reales y un corpus
+     * controlado (RelevanceCalibrationTest). Las dos poblaciones se solapan y
+     * ningún valor las separa del todo. Subirlo a 0,69 evita casi todas las
+     * preguntas ajenas, pero rechaza cuatro de cada diez con respuesta;
+     * bajarlo a 0,64 deja pasar muchas más ajenas. Lo que se cuele aquí aún
+     * tiene que superar las reglas del prompt y el validador de citas.
      */
     public const float DEFAULT_THRESHOLD = 0.67;
 

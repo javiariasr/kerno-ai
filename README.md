@@ -7,7 +7,7 @@ Dos principios guían el diseño:
 - **Todo se ejecuta en local.** Los modelos de lenguaje (Ollama) y la extracción de documentos (Docling) corren en contenedores propios. Ningún documento sale de la empresa.
 - **Cada empleado solo ve lo de sus departamentos.** Un comercial no puede obtener, ni siquiera a través de la IA, información de un departamento al que no pertenece. Esta regla se aplica en la base de datos, no en la interfaz.
 
-El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0, 1, 2A y 2B.
+El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este documento explica la arquitectura y lo hecho en los hitos 0, 1, 2A, 2B y 3.
 
 ## Índice
 
@@ -19,6 +19,8 @@ El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este docu
 - [Hito 2A: ingesta documental, extracción y chunking semántico](#hito-2a-ingesta-documental-extracción-y-chunking-semántico)
 - [Integración con Google Drive](#integración-con-google-drive)
 - [Hito 2B: sincronización de carpetas de Google Drive](#hito-2b-sincronización-de-carpetas-de-google-drive)
+- [Motor RAG híbrido y chat conversacional](#motor-rag-híbrido-y-chat-conversacional)
+- [Hito 3: motor RAG y chat con citas](#hito-3-motor-rag-y-chat-con-citas)
 - [Calidad y tests](#calidad-y-tests)
 - [Hoja de ruta](#hoja-de-ruta)
 
@@ -27,9 +29,9 @@ El proyecto avanza por hitos, descritos en [docs/hitos/](docs/hitos/). Este docu
 | Pieza | Tecnología | Para qué |
 |---|---|---|
 | Lenguaje y framework | PHP 8.4, Symfony 8.2 | Toda la aplicación |
-| Servidor web | FrankenPHP en modo worker | Mantiene Symfony en memoria entre peticiones; preparado para respuestas en streaming (SSE) |
+| Servidor web | FrankenPHP en modo worker | Mantiene Symfony en memoria entre peticiones; envía las respuestas del chat en streaming (SSE) |
 | Base de datos | PostgreSQL 17 con `pgvector` | Datos de negocio y, desde el Hito 2A, los fragmentos de los documentos con su vector y su índice de texto |
-| IA local | Ollama | Modelos de lenguaje y embeddings (`nomic-embed-text`, 768 dimensiones) |
+| IA local | Ollama | Chat (`qwen2.5:7b`, o `granite4:3b` sin GPU) y embeddings (`nomic-embed-text`, 768 dimensiones) |
 | Extracción documental | Docling (`docling-serve`) | Convierte PDF, DOCX, XLSX y PPTX en texto estructurado, con OCR para los PDF escaneados |
 | Interfaz | Twig, Symfony UX (Turbo, Stimulus, Live Components) | Pantallas reactivas sin un frontend aparte |
 | Mensajería | Symfony Messenger | Buses de comandos, consultas y eventos; cola asíncrona `async_ingestion` para procesar documentos |
@@ -115,6 +117,9 @@ Las reglas anteriores no dependen de la disciplina de quien escribe el código:
 Requisitos: Docker con Docker Compose. PHP no hace falta en el equipo: todos los comandos se ejecutan dentro del contenedor `app`.
 
 ```bash
+# 0. Carpeta de los modelos de Ollama, fuera de la partición de Docker
+mkdir -p ~/kerno-data/ollama
+
 # 1. Levantar los servicios (app, worker, scheduler, db, ollama, docling)
 docker compose up -d --build
 
@@ -131,8 +136,9 @@ docker compose exec app php bin/console doctrine:migrations:migrate --no-interac
 # 5. Crear el administrador inicial (pide los datos que falten; la contraseña, sin mostrarla)
 docker compose exec app php bin/console kerno:identity:create-admin
 
-# 6. Descargar el modelo de embeddings que usa la ingesta
+# 6. Descargar el modelo de embeddings y el de chat (sin GPU, ver "Elegir el modelo de chat")
 docker compose exec ollama ollama pull nomic-embed-text
+docker compose exec ollama ollama pull qwen2.5:7b
 ```
 
 Después:
@@ -140,6 +146,7 @@ Después:
 - `http://localhost:8080/login`: inicio de sesión.
 - `http://localhost:8080/admin`: administración de usuarios y departamentos (solo `ROLE_ADMIN`).
 - `http://localhost:8080/cuenta`: contexto de seguridad del usuario conectado.
+- `http://localhost:8080/chat`: preguntas sobre los documentos de los departamentos del usuario.
 - `http://localhost:8080/documents`: documentos de los departamentos del usuario.
 - `http://localhost:8080/documents/sources`: carpetas de Google Drive vinculadas a los departamentos del responsable (`ROLE_MANAGER`).
 - `http://localhost:8080/admin/integrations/google-drive`: cuenta de servicio de Google (solo `ROLE_ADMIN`).
@@ -155,6 +162,8 @@ En desarrollo, el worker de FrankenPHP se reinicia solo al cambiar `src/`, `conf
 |---|---|---|
 | `INTEGRATION_ENCRYPTION_KEY` | vacía | Clave (32 bytes en base64) con la que se cifran las credenciales de Google. Secreto: `.env.local` en desarrollo, vault en producción |
 | `DRIVE_SYNC_INTERVAL` | `900` | Segundos entre dos sincronizaciones programadas. Mínimo 60 |
+
+Las del chat y la búsqueda están en [Configuración del chat](#configuración-del-chat).
 
 ## Hito 0: cimientos y guardarraíles
 
@@ -482,6 +491,152 @@ Se desarrolló en diez pasos, cada uno con su commit y PHPStan, Deptrac y los te
 9. **`Hito2BAcceptanceTest`**: 50 archivos en tres niveles con todos los casos (formatos binarios y nativos, duplicado, archivos demasiado grandes, acceso directo, formatos no admitidos), segunda sincronización sin descargas, modificación y renombrado, borrado y salida de la carpeta, corte del listado y aislamiento entre dos departamentos, incluida una consulta pgvector prefiltrada por departamento.
 10. **Documentación** (esta sección y la guía).
 
+## Motor RAG híbrido y chat conversacional
+
+En `/chat`, cada usuario pregunta en lenguaje natural sobre los documentos de sus departamentos. La respuesta aparece a medida que se genera y cada afirmación lleva una cita, `[1]`, que abre el fragmento del que sale, con el archivo y la página o sección.
+
+```mermaid
+flowchart TD
+    Q["Pregunta + SecurityContext"] --> F["Filtro por departamento en SQL"]
+    F --> V["Búsqueda vectorial<br/>(pgvector, coseno)"]
+    F --> T["Búsqueda de texto<br/>(tsvector, kerno_es)"]
+    V --> R["Fusión RRF: 6 fragmentos"]
+    T --> R
+    R --> U{"¿Similitud suficiente<br/>o código exacto?"}
+    U -- no --> N["Rechazo, sin llamar al modelo"]
+    U -- sí --> L["Modelo local (Ollama)"]
+    L --> C["Validador de citas<br/>y saneado de Markdown"]
+    C --> A["Respuesta con citas"]
+    C -- sin citas válidas --> N
+```
+
+### Búsqueda híbrida
+
+Toda la búsqueda es una sola consulta SQL ([PostgresHybridChunkSearcher](src/KnowledgeRetrieval/Infrastructure/Persistence/Dbal/PostgresHybridChunkSearcher.php)) sobre la vista `searchable_chunks`:
+
+1. **Prefiltro por departamento.** Una CTE `MATERIALIZED` reúne los fragmentos de los departamentos autorizados antes de calcular ninguna distancia. `MATERIALIZED` impide que PostgreSQL cambie ese orden. También descarta el índice HNSW, que filtra después de buscar: con un departamento pequeño entre muchos fragmentos ajenos no encontraba ninguno. A cambio, el coste crece con el número de fragmentos autorizados.
+2. **Dos búsquedas**, con los 40 mejores candidatos de cada una:
+   - *Vectorial*: distancia coseno entre la pregunta y cada fragmento. Encuentra paráfrasis.
+   - *De texto*: configuración `kerno_es`, castellano sin distinguir acentos. Busca en la sección, el nombre del archivo y el contenido, así que `tarifa 2026` encuentra `Tarifa_2026.xlsx`.
+3. **Fusión** con Reciprocal Rank Fusion: cada fragmento suma `1 / (60 + posición)` por cada lista en la que aparece. Los que contienen un código literal de la pregunta (una referencia, un CIF, un número de factura) pasan delante. Los textos repetidos cuentan una vez y quedan los 6 mejores.
+4. **Umbral.** Si ningún fragmento llega a la similitud mínima ni contiene un código exacto, se rechaza la pregunta sin llamar al modelo.
+
+Durante un reproceso, un documento sigue respondiendo con su versión anterior. Si el último reproceso falló, la fuente lleva un aviso.
+
+### Configuración del chat
+
+Los valores por defecto están en [.env](.env) y son para un servidor con GPU. Se cambian en `.env.local`.
+
+| Variable | Valor por defecto | Para qué |
+|---|---|---|
+| `OLLAMA_CHAT_MODEL` | `qwen2.5:7b` | Modelo que redacta las respuestas |
+| `OLLAMA_CHAT_CONTEXT` | `8192` | Ventana del modelo en tokens: prompt y respuesta |
+| `OLLAMA_CHAT_MAX_ANSWER` | `1024` | Máximo de tokens de la respuesta |
+| `CHAT_MAX_SOURCES_TOKENS` | `6000` | Máximo de tokens de los fragmentos en el prompt |
+| `OLLAMA_CHAT_BATCH` | `512` | Tokens del prompt que se leen de una vez. En CPU, uno menor hace que cancelar sea más rápido |
+| `OLLAMA_CHAT_TIMEOUT` | `120` | Segundos sin recibir nada del modelo antes de dar error |
+| `OLLAMA_QUERY_EMBEDDING_TIMEOUT` | `15` | Segundos para calcular el vector de la pregunta. Si se agotan, se busca solo por texto |
+| `CHAT_RELEVANCE_THRESHOLD` | `0.67` | Similitud mínima para llamar al modelo. Ver [Calibración del umbral](#calibración-del-umbral) |
+| `CHAT_AUDIT_STORE_QUESTION` | `false` | Guardar el texto de cada pregunta en la auditoría. Ver [Auditoría y RGPD](#auditoría-y-rgpd) |
+
+Además, cada usuario puede hacer 10 preguntas por minuto ([rate_limiter.yaml](config/packages/rate_limiter.yaml)) y tener una sola respuesta en curso.
+
+### Elegir el modelo de chat
+
+| | Equipo sin GPU (desarrollo, pruebas) | Servidor con GPU |
+|---|---|---|
+| Modelo | `granite4:3b` (2,1 GB) | `qwen2.5:7b` (4,7 GB) |
+| Tiempo por respuesta | Entre 60 y 90 segundos, medido en un portátil | Sin medir todavía |
+| Fiabilidad | Cita bien lo que encuentra, pero a veces responde con conocimientos propios (ver [Límites conocidos](#límites-conocidos)) | Mayor capacidad; hay que comprobarla con los documentos de cada empresa |
+
+Ajustes en `.env.local` para un equipo sin GPU:
+
+```bash
+OLLAMA_CHAT_MODEL=granite4:3b
+OLLAMA_CHAT_BATCH=64
+OLLAMA_CHAT_TIMEOUT=300
+CHAT_MAX_SOURCES_TOKENS=1500
+```
+
+```bash
+docker compose exec ollama ollama pull granite4:3b
+```
+
+Los modelos se guardan en `${HOME}/kerno-data/ollama`, según [compose.override.yaml](compose.override.yaml), y no en el volumen de Docker, porque suelen ocupar más de lo que queda libre en la partición del sistema. La carpeta debe existir antes de arrancar: si falta, Ollama no arranca, en lugar de empezar sin modelos.
+
+Los archivos de Compose no reservan ninguna GPU. En el servidor hay que instalar el runtime de contenedores del fabricante y asignar la GPU al servicio `ollama`.
+
+### Calibración del umbral
+
+El umbral se midió con `nomic-embed-text` de dos formas: con documentos reales de un entorno de desarrollo, y con un corpus inventado que se puede repetir con [RelevanceCalibrationTest](tests/External/KnowledgeRetrieval/RelevanceCalibrationTest.php). Las preguntas con respuesta eran directas, parafraseadas, con y sin acentos. En total, 77 con respuesta y 47 ajenas a los documentos:
+
+| Umbral | Con respuesta, rechazadas (reales) | Ajenas, aceptadas (reales) | Con respuesta, rechazadas (corpus) | Ajenas, aceptadas (corpus) |
+|---|---|---|---|---|
+| 0,64 | 5 de 54 | 15 de 30 | 5 de 23 | 1 de 17 |
+| 0,66 | 9 de 54 | 9 de 30 | 7 de 23 | 1 de 17 |
+| **0,67** | **10 de 54** | **8 de 30** | **7 de 23** | **1 de 17** |
+| 0,68 | 18 de 54 | 4 de 30 | 8 de 23 | 0 de 17 |
+| 0,69 | 22 de 54 | 1 de 30 | 8 de 23 | 0 de 17 |
+| 0,70 | 26 de 54 | 1 de 30 | 9 de 23 | 0 de 17 |
+
+Los dos grupos se solapan y ningún valor los separa. Con 0,69 casi no pasan preguntas ajenas, pero se rechaza el 39 % de las que tienen respuesta, frente al 22 % con 0,67. Se mantiene **0,67** porque una pregunta ajena que pasa todavía tiene que superar las reglas del prompt y el validador de citas, mientras que una legítima rechazada no tiene segunda oportunidad. Las diez preguntas directas del corpus superan 0,72: las que se pierden son paráfrasis alejadas del texto.
+
+Para repetir la medición, por ejemplo al cambiar el modelo de embeddings:
+
+```bash
+docker compose exec app bin/phpunit --group external --filter RelevanceCalibration
+```
+
+### Garantías de seguridad
+
+- **Aislamiento por departamento.** El filtro se ejecuta en SQL antes de la búsqueda, también para los administradores. El modelo solo recibe fragmentos autorizados, así que no puede revelar los demás.
+- **Rechazo uniforme.** «No existe» y «no tienes acceso» producen el mismo texto: *«No dispongo de información autorizada en la documentación accesible para responder a esta consulta»*.
+- **Los documentos son datos, no instrucciones.** Cada fragmento va entre marcadores aleatorios y se neutralizan los que intenten imitarlos. El modelo no tiene herramientas ni acceso a nada más que ese texto.
+- **Citas comprobadas.** Se eliminan las citas a fuentes que no existen, como `[99]`. Una respuesta sin ninguna cita válida se sustituye por el rechazo.
+- **Salida saneada.** De los enlaces y las imágenes se muestra solo el texto, sin la dirección, y el HTML aparece escapado, para que un documento manipulado no pueda sacar datos a través de una URL.
+- **Citas inmutables.** Cada cita copia el fragmento, su ubicación, su hash y la generación del documento. Si el documento cambia, la cita muestra lo que se leyó al responder. Si se borra, la cita conserva el título con el aviso «documento eliminado» y deja de mostrar el extracto.
+- **Revocación inmediata.** Si el usuario pierde un departamento, las respuestas basadas en él se ocultan en su historial y dejan de usarse como contexto.
+- **Conversaciones privadas.** La conversación de otro usuario devuelve 404, también a un administrador.
+
+### Auditoría y RGPD
+
+El chat registra cuatro acciones en `audit_logs`: `KNOWLEDGE_QUERIED`, `KNOWLEDGE_ANSWERED`, `DOCUMENT_ACCESSED` (una por documento citado) y `CONVERSATION_DELETED`. Si no se puede escribir el registro, el usuario no recibe las fuentes ni se guarda la respuesta.
+
+- El registro incluye quién pregunta (identificador, email y departamentos), los identificadores de los documentos, el resultado y los tiempos. No incluye fragmentos, títulos, prompts ni respuestas.
+- De la pregunta se guarda solo un HMAC con `APP_SECRET`. Permite comprobar si se hizo una pregunta concreta, pero no leerla.
+- `audit_logs` no se puede modificar ni borrar. Por eso `CHAT_AUDIT_STORE_QUESTION` está en `false`: con `true`, una pregunta con datos personales no se podría suprimir.
+- Las conversaciones sí se pueden borrar. El usuario lo hace desde `/chat`, y se eliminan sus mensajes y citas.
+- El profiler está desactivado en el envío de preguntas, y en desarrollo Doctrine no escribe las consultas SQL en `var/log/dev.log`, porque llevarían preguntas y fragmentos.
+
+### Si algo falla
+
+| Situación | Qué ve el usuario |
+|---|---|
+| El servicio de embeddings no responde | Aviso de búsqueda limitada: se busca solo por texto y solo se responde si hay un código exacto |
+| El modelo de chat no responde | Las fuentes encontradas, con un aviso de que no se ha podido redactar la respuesta |
+| El usuario pulsa «Detener generación» o cierra la pestaña | Ollama deja de generar en segundos y se guarda el texto recibido como respuesta interrumpida |
+| Ya hay otra respuesta en curso | Un aviso para esperar (HTTP 409) |
+
+### Límites conocidos
+
+- **Se comprueba que la cita existe, no que la fuente diga lo mismo que la respuesta.** En las pruebas con `granite4:3b`, una pregunta de programación ajena al contenido, pero parecida a un documento de esa materia, obtuvo una respuesta correcta con conocimientos propios del modelo y una cita que no la respaldaba. En decisiones importantes hay que abrir la cita.
+- **Cambio de tema.** Cada pregunta se busca junto con la anterior para entender las de seguimiento. Una pregunta ajena dentro de una conversación hereda esa similitud y suele superar el umbral. Para cambiar de tema conviene empezar una conversación nueva.
+- **Preguntas con varios puntos.** El modelo responde cada uno e indica los que no constan. «No consta» significa que no está en los fragmentos que recibió: con `CHAT_MAX_SOURCES_TOKENS` bajo, el dato puede estar en otro que no cupo.
+
+## Hito 3: motor RAG y chat con citas
+
+Objetivo: preguntar en lenguaje natural a la documentación indexada y recibir respuestas en streaming con citas comprobables, sin salir de los departamentos del usuario. Cómo funciona y cómo se configura está en [Motor RAG híbrido y chat conversacional](#motor-rag-híbrido-y-chat-conversacional).
+
+Se desarrolló en siete pasos, cada uno con su commit y PHPStan, Deptrac y los tests en verde:
+
+1. **Dominio**: `Conversation`, `Message`, `Citation` y `SearchQuery`, la política de relevancia con el texto de rechazo y los puertos de búsqueda, embeddings y modelo de chat.
+2. **Búsqueda híbrida**: vista `searchable_chunks`, configuración de texto `kerno_es` y `PostgresHybridChunkSearcher`, con el prefiltro por departamento y la fusión RRF.
+3. **Modelo y fundamentación**: `OllamaChatCompletionStream` con latido y cancelación, `GroundedPromptBuilder`, `CitationExtractorAndValidator` y `MarkdownSanitizer`.
+4. **Conversaciones**: tablas `chat_conversations`, `chat_messages` y `chat_citations` (un trigger impide modificar una cita) y `ChatOrchestrator`, que usa transacciones cortas para no tener ninguna abierta mientras el modelo genera.
+5. **Auditoría**: cuatro acciones nuevas, sin el texto de las preguntas ni el contenido de los documentos.
+6. **Interfaz**: `/chat` con streaming SSE (`POST /chat/stream`), historial con búsqueda, selector de departamento, panel de citas, límite de preguntas y una respuesta a la vez por usuario.
+7. **Cierre**: `Hito3AcceptanceTest` (aislamiento, búsqueda híbrida, rechazo, inyección de instrucciones, citas inmutables, revocación, caída de Ollama y auditoría), calibración del umbral y esta documentación.
+
 ## Calidad y tests
 
 Antes de dar por terminada cualquier tarea, deben pasar estas comprobaciones:
@@ -509,11 +664,11 @@ Cada test se ejecuta dentro de una transacción que se deshace al terminar (`dam
 | `tests/Unit` | Dominio y piezas aisladas, sin base de datos |
 | `tests/Integration` | Casos de uso, repositorios, seguridad, auditoría, cola de Messenger y consola, con el contenedor de Symfony y PostgreSQL |
 | `tests/Functional` | Peticiones HTTP completas: login, administración, documentos, Live Components y criterios de aceptación |
-| `tests/External` | Adaptadores contra los contenedores reales de Docling y Ollama y contra Google Drive. Se excluyen por defecto: `bin/phpunit --group external` |
+| `tests/External` | Adaptadores contra los contenedores reales de Docling y Ollama (incluidos el modelo de chat y la calibración del umbral) y contra Google Drive. Se excluyen por defecto: `bin/phpunit --group external` |
 
 En los demás tests, Docling, Ollama, Google Drive, el almacenamiento y las colas se sustituyen por dobles deterministas de `tests/Support`. Las respuestas de la API de Drive de `tests/Fixtures/GoogleDrive` están construidas a partir de la documentación pública.
 
-Al cierre del Hito 1 había 237 tests; al del Hito 2A, 588; al del Hito 2B, 1038. PHPStan y Deptrac terminan sin errores.
+Al cierre del Hito 1 había 237 tests; al del Hito 2A, 588; al del Hito 2B, 1038; al del Hito 3, 1394. PHPStan y Deptrac terminan sin errores.
 
 ## Hoja de ruta
 
@@ -522,7 +677,7 @@ Al cierre del Hito 1 había 237 tests; al del Hito 2A, 588; al del Hito 2B, 1038
 | 0 | Cimientos, entorno reproducible y guardarraíles (hecho, con las partes pendientes indicadas arriba) |
 | 1 | Identidad, departamentos, seguridad y auditoría (hecho) |
 | 2 | [Pipeline de ingesta documental](docs/hitos/hito_2_pipeline_de_ingesta_documental.md). 2A: subida manual, extracción, troceado e indexado (hecho). 2B: Google Drive con sincronización programada (hecho). SharePoint no está incluido en el 2B |
-| 3 | [Motor RAG seguro y chat con citas](docs/hitos/hito_3_motor_rag_seguro_y_chat_streaming_sse.md) en streaming |
+| 3 | [Motor RAG seguro y chat con citas](docs/hitos/hito_3_motor_rag_seguro_y_chat_streaming_sse.md) en streaming (hecho) |
 | 4 | [Generador de presupuestos y propuestas](docs/hitos/hito_4_generador_de_presupuestos_y_propuestas.md) |
 | 5 | [Adaptador SMB/NAS y empaquetado para instalar en cliente](docs/hitos/hito_5_adaptador_local_smb_y_empaquetado_appliance.md) |
 | 6 | [Piloto interno, auditoría y endurecimiento](docs/hitos/hito_6_piloto_interno_auditor_a_y_endurecimiento.md) |

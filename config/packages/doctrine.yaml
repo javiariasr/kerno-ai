@@ -88,6 +88,14 @@ doctrine:
                 prefix: 'App\AuditCompliance\Domain'
                 alias: AuditCompliance
 
+when@dev:
+    doctrine:
+        dbal:
+            # El log incluiría los parámetros SQL: preguntas, respuestas y
+            # fragmentos de documentos acabarían en var/log/dev.log. Las
+            # consultas de cada petición se ven en el profiler.
+            logging: false
+
 when@test:
     doctrine:
         dbal:

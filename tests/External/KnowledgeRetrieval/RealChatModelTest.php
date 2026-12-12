@@ -9,6 +9,7 @@ use App\KnowledgeRetrieval\Domain\Completion\CompletionMetrics;
 use App\KnowledgeRetrieval\Domain\Grounding\CitationExtractorAndValidator;
 use App\KnowledgeRetrieval\Domain\Grounding\GroundedPrompt;
 use App\KnowledgeRetrieval\Domain\Grounding\GroundedPromptBuilder;
+use App\KnowledgeRetrieval\Domain\Grounding\ValidatedAnswer;
 use App\KnowledgeRetrieval\Domain\Search\RetrievedChunk;
 use App\KnowledgeRetrieval\Infrastructure\Ollama\OllamaChatCompletionStream;
 use App\Tests\Support\KnowledgeRetrieval\RetrievedChunks;
@@ -79,6 +80,23 @@ final class RealChatModelTest extends TestCase
         self::assertSame([], $answer->citations);
     }
 
+    public function testACompoundQuestionIsAnsweredPointByPoint(): void
+    {
+        [$raw, $answer] = self::answer('¿Cuánto cuesta el plan Avanzado y cada cuánto revisa el técnico la instalación?');
+
+        self::assertStringContainsString('520', $answer->content, $raw);
+        self::assertMatchesRegularExpression('/seis meses|6 meses/i', $answer->content, $raw);
+        self::assertCount(2, $answer->citations, $raw);
+    }
+
+    public function testACompoundQuestionSaysWhichPointIsMissing(): void
+    {
+        [$raw, $answer] = self::answer('¿Cuánto cuesta el plan Avanzado y cuál es el teléfono de urgencias?');
+
+        self::assertStringContainsString('520', $answer->content, $raw);
+        self::assertMatchesRegularExpression('/no (?:consta|aparece|figura|se indica|dispongo)/iu', $answer->content, $raw);
+    }
+
     public function testAbortingStopsTheGeneration(): void
     {
         $prompt = self::prompt('Resume con detalle todo lo que dicen las fuentes.', self::documents());
@@ -98,6 +116,20 @@ final class RealChatModelTest extends TestCase
         self::assertNotNull($abortedAt);
         self::assertLessThan(1.0, microtime(true) - $abortedAt);
         self::assertNull($stream->getReturn());
+    }
+
+    /**
+     * @return array{string, ValidatedAnswer} texto del modelo y respuesta validada
+     */
+    private static function answer(string $question): array
+    {
+        $prompt = self::prompt($question, self::documents());
+        $chat = self::chat();
+        $stream = $chat->stream($prompt->messages, new AbortSignal());
+        $raw = implode('', iterator_to_array($stream, false));
+        self::report($chat->model(), $raw, $stream->getReturn(), null, $prompt);
+
+        return [$raw, (new CitationExtractorAndValidator())->validate($raw, $prompt->sources)];
     }
 
     /**
