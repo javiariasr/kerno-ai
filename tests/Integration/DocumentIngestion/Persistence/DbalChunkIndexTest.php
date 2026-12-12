@@ -119,7 +119,7 @@ final class DbalChunkIndexTest extends DocumentPersistenceTestCase
         $this->expectException(ForeignKeyConstraintViolationException::class);
 
         $this->connection->executeStatement(
-            "INSERT INTO document_chunks (id, document_id, department_id, chunk_index, content, token_count, embedding, created_at) VALUES (?, ?, ?, 0, 'x', 1, ?::vector, now())",
+            "INSERT INTO document_chunks (id, document_id, department_id, chunk_index, content, token_count, embedding, document_generation, created_at) VALUES (?, ?, ?, 0, 'x', 1, ?::vector, 1, now())",
             ['019b1000-0000-7000-8000-00000000f001', self::DOC, self::TECHNICAL, json_encode(self::vector(1))],
         );
     }

@@ -12,9 +12,11 @@
 #   depende de ningún módulo.
 # - Grafo de módulos permitido:
 #     DocumentIngestion, KnowledgeRetrieval -> IdentityAccess
-#     AuditCompliance -> IdentityAccess, DocumentIngestion (sus eventos de
-#       integración, para auditarlos; Hito 2, decisión D2)
+#     AuditCompliance -> IdentityAccess, DocumentIngestion, KnowledgeRetrieval
+#       (sus eventos de integración, para auditarlos; decisiones D2 y D29)
 #     ProposalGenerator -> IdentityAccess, KnowledgeRetrieval
+#   KnowledgeRetrieval no depende de DocumentIngestion: lee los fragmentos de
+#   la vista SQL searchable_chunks, su contrato público (Hito 3, D29).
 # - Frameworks (AGENTS.md, secciones 3 y 6.3): ningún Domain puede usar
 #   Symfony ni Doctrine. Application solo puede usar el atributo
 #   #[AsMessageHandler]; Infrastructure puede usar ambos.
@@ -210,7 +212,7 @@ deptrac:
       - VendorFramework
       - MessengerHandlerAttribute
 
-    # AuditCompliance (puede usar Application de: IdentityAccess, DocumentIngestion)
+    # AuditCompliance (puede usar Application de: IdentityAccess, DocumentIngestion, KnowledgeRetrieval)
     AuditComplianceDomain:
       - SharedDomain
     AuditComplianceApplication:
@@ -219,6 +221,7 @@ deptrac:
       - SharedApplication
       - IdentityAccessApplication
       - DocumentIngestionApplication
+      - KnowledgeRetrievalApplication
       - MessengerHandlerAttribute
     AuditComplianceInfrastructure:
       - AuditComplianceDomain
@@ -228,5 +231,6 @@ deptrac:
       - SharedInfrastructure
       - IdentityAccessApplication
       - DocumentIngestionApplication
+      - KnowledgeRetrievalApplication
       - VendorFramework
       - MessengerHandlerAttribute

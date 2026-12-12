@@ -77,11 +77,11 @@ Un módulo nunca importa el `Domain` ni la `Infrastructure` de otro. Solo puede 
 
 ```
 DocumentIngestion, KnowledgeRetrieval  →  IdentityAccess
-AuditCompliance                        →  IdentityAccess, DocumentIngestion
+AuditCompliance                        →  IdentityAccess, DocumentIngestion, KnowledgeRetrieval
 ProposalGenerator                      →  IdentityAccess, KnowledgeRetrieval
 ```
 
-Por ejemplo, `AuditCompliance` no consulta las tablas de usuarios ni de documentos: escucha los eventos que publican `IdentityAccess` (`UserRegistered`, `UserDepartmentsReassigned`…) y `DocumentIngestion` (`DocumentUploaded`, `DocumentIndexed`…) y los registra.
+Por ejemplo, `AuditCompliance` no consulta las tablas de usuarios ni de documentos: escucha los eventos que publican `IdentityAccess` (`UserRegistered`, `UserDepartmentsReassigned`…) y `DocumentIngestion` (`DocumentUploaded`, `DocumentIndexed`…) y los registra. `KnowledgeRetrieval` tampoco lee las tablas de documentos: busca en la vista SQL `searchable_chunks`, que `DocumentIngestion` publica como contrato.
 
 ### Buses de mensajes
 
@@ -286,7 +286,7 @@ Se desarrolló en ocho pasos, más uno previo que fijó las versiones de los ser
 - Tabla `documents` con `CHECK` sobre estados, formatos, hash y contadores, y un índice único parcial por departamento y hash que impide duplicados.
 - Tabla `document_chunks`, fuera del ORM:
   - `embedding vector(768)` con índice HNSW de coseno.
-  - `content_tsv`, un `tsvector` generado en castellano: `section_path` con peso A y el contenido con peso B, e índice GIN.
+  - `content_tsv`, un `tsvector` generado en castellano: `section_path` con peso A, el contenido con peso B y, desde el Hito 3, el nombre del archivo con peso C. No distingue acentos. Lleva índice GIN.
   - Metadatos de cita (archivo, formato y sección) y páginas de inicio y fin.
   - `department_id` en cada fragmento. Una clave foránea compuesta obliga a que coincida con el del documento, porque es la columna por la que se pre-filtrará la búsqueda vectorial.
 - Los fragmentos de un documento se sustituyen de forma atómica: reprocesar no deja fragmentos de la versión anterior.

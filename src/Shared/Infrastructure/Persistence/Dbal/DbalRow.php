@@ -29,6 +29,15 @@ final class DbalRow
         return (int) $value;
     }
 
+    public static function float(mixed $value): float
+    {
+        if (!is_numeric($value)) {
+            throw new \UnexpectedValueException(\sprintf('Se esperaba un número y se recibió %s.', get_debug_type($value)));
+        }
+
+        return (float) $value;
+    }
+
     public static function bool(mixed $value): bool
     {
         if (!\is_bool($value)) {
@@ -51,6 +60,11 @@ final class DbalRow
     public static function nullableInt(mixed $value): ?int
     {
         return null === $value ? null : self::int($value);
+    }
+
+    public static function nullableFloat(mixed $value): ?float
+    {
+        return null === $value ? null : self::float($value);
     }
 
     public static function nullableUtc(mixed $value): ?\DateTimeImmutable

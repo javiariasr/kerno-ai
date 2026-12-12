@@ -54,6 +54,9 @@ services:
     # CapturingSourceSyncQueue, que la decora): el alias no se crea solo.
     App\DocumentIngestion\Application\Source\SourceSyncQueue: '@App\DocumentIngestion\Infrastructure\Messenger\MessengerSourceSyncQueue'
 
+    App\KnowledgeRetrieval\Domain\Search\QueryEmbedder: '@App\KnowledgeRetrieval\Infrastructure\Ollama\OllamaQueryEmbedder'
+    App\KnowledgeRetrieval\Domain\Search\HybridChunkSearcher: '@App\KnowledgeRetrieval\Infrastructure\Persistence\Dbal\PostgresHybridChunkSearcher'
+
 when@test:
     services:
         # Captura los eventos publicados en event.bus para que los tests

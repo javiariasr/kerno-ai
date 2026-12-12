@@ -23,8 +23,8 @@ final readonly class DbalChunkIndex implements ChunkIndex
     /** Filas por INSERT: con 768 floats en texto, cada fila ocupa ~10 KB. */
     private const int BATCH_SIZE = 50;
 
-    private const string COLUMNS = 'id, document_id, department_id, chunk_index, content, section_path, page_start, page_end, token_count, embedding, metadata, created_at';
-    private const string ROW = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?::vector, ?::jsonb, ?)';
+    private const string COLUMNS = 'id, document_id, department_id, chunk_index, content, section_path, page_start, page_end, token_count, embedding, metadata, document_generation, created_at';
+    private const string ROW = '(?, ?, ?, ?, ?, ?, ?, ?, ?, ?::vector, ?::jsonb, ?, ?)';
 
     public function __construct(
         private Connection $connection,
@@ -89,6 +89,7 @@ final readonly class DbalChunkIndex implements ChunkIndex
             $chunk->tokenCount,
             json_encode($indexed->embedding->values, \JSON_THROW_ON_ERROR | \JSON_PRESERVE_ZERO_FRACTION),
             json_encode([...$documentMetadata, 'section_path' => $chunk->sectionPath], \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE),
+            $document->generation(),
             $now,
         ];
     }
@@ -110,6 +111,7 @@ final readonly class DbalChunkIndex implements ChunkIndex
             ParameterType::INTEGER,
             ParameterType::STRING,
             ParameterType::STRING,
+            ParameterType::INTEGER,
             ParameterType::STRING,
         ];
     }
