@@ -23,10 +23,16 @@ interface ConversationRepository
     public function hasAnswerInProgress(ConversationOwnerId $owner): bool;
 
     /**
-     * Marca como failed las respuestas en curso creadas antes de $before: su
-     * proceso murió sin cerrarlas y bloquearían al usuario para siempre.
+     * Marca como failed las respuestas en curso sin latidos desde $before (o
+     * creadas antes, si no llegaron a tener ninguno): su proceso murió sin
+     * cerrarlas y bloquearían al usuario.
      */
     public function failStaleAnswers(ConversationOwnerId $owner, \DateTimeImmutable $before): void;
+
+    /**
+     * Anota que el proceso que genera la respuesta sigue vivo.
+     */
+    public function recordHeartbeat(MessageId $id, \DateTimeImmutable $at): void;
 
     /**
      * Bloquea la respuesta hasta el final de la transacción. False si ya no

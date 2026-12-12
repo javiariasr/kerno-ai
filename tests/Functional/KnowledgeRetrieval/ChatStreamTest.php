@@ -291,6 +291,59 @@ final class ChatStreamTest extends ChatWebTestCase
         unset($open);
     }
 
+    /**
+     * Un corte eléctrico o un kill no dejan cerrar la respuesta: al minuto sin
+     * latidos, la siguiente pregunta la cierra en lugar de recibir un 409.
+     */
+    public function testOrphanAnswerDoesNotBlockTheUser(): void
+    {
+        $chat = self::getContainer()->get('test.chat_orchestrator');
+        $contexts = self::getContainer()->get(SecurityContextProvider::class);
+        \assert($chat instanceof ChatOrchestrator && $contexts instanceof SecurityContextProvider);
+        $orphan = $chat->ask(new AskQuestion($contexts->forUser(self::ANA), 'Se cortó'), new AbortSignal());
+        $this->logInAs('ana@empresa.es');
+
+        $this->connection()->executeStatement("UPDATE chat_messages SET created_at = now() - INTERVAL '10 minutes', heartbeat_at = now() - INTERVAL '5 seconds' WHERE status = 'streaming'");
+        $this->ask();
+        $this->assertJsonError(409, 'answer_in_progress');
+
+        $this->connection()->executeStatement("UPDATE chat_messages SET heartbeat_at = now() - INTERVAL '70 seconds' WHERE status = 'streaming'");
+        $this->ask();
+        self::assertSame('completed', $this->streamEvent('done')['status']);
+        self::assertSame(
+            ['completed' => 1, 'failed' => 1],
+            $this->connection()->fetchAllKeyValue("SELECT status, count(*) FROM chat_messages WHERE role = 'assistant' GROUP BY status ORDER BY status"),
+        );
+        unset($orphan);
+    }
+
+    /**
+     * FrankenPHP corta cada petición a los 30 segundos. En modo worker, el
+     * límite que se cambia sigue puesto en las peticiones siguientes.
+     */
+    public function testTheStreamHasItsOwnTimeLimitAndRestoresTheOther(): void
+    {
+        $this->logInAs('ana@empresa.es');
+        $token = $this->chatToken();
+        $during = null;
+        $this->model()->onStream = static function () use (&$during): void {
+            $during = (int) \ini_get('max_execution_time');
+        };
+
+        set_time_limit(30);
+        try {
+            $this->ask(token: $token);
+            $after = (int) \ini_get('max_execution_time');
+        } finally {
+            set_time_limit(0);
+        }
+
+        self::assertSame('completed', $this->streamEvent('done')['status']);
+        // Más que los diez minutos que ChatOrchestrator deja generar.
+        self::assertGreaterThan(600, $during);
+        self::assertSame(30, $after);
+    }
+
     // Profiler
 
     public function testProfilerNeverStoresTheStream(): void

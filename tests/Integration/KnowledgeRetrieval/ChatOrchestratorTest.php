@@ -25,7 +25,9 @@ use App\KnowledgeRetrieval\Domain\Conversation\Exception\ConversationNotFound;
 use App\KnowledgeRetrieval\Domain\Conversation\MessageStatus;
 use App\KnowledgeRetrieval\Domain\Search\Exception\InvalidSearchQuery;
 use App\KnowledgeRetrieval\Domain\Search\RelevancePolicy;
+use App\KnowledgeRetrieval\Infrastructure\Ui\AbandonedAnswerCloser;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Psr\Log\NullLogger;
 
 final class ChatOrchestratorTest extends ChatTestCase
 {
@@ -302,6 +304,36 @@ final class ChatOrchestratorTest extends ChatTestCase
         self::assertSame(['interrupted' => 'Uno dos'], $this->storedAnswers());
     }
 
+    /**
+     * Sin GPU, leer el prompt puede llevar más de un minuto: mientras haya
+     * latidos, la respuesta sigue viva por mucho que tarde.
+     */
+    public function testSlowAnswerIsNotTakenForDead(): void
+    {
+        $this->indexFee();
+        $this->model->willAnswer('', '', '', '', '', '', '', '', 'Cuesta 520 euros al mes [1].');
+
+        $rejected = 0;
+        foreach ($this->stream() as $event) {
+            if (!$event instanceof Heartbeat) {
+                continue;
+            }
+            self::mockTime('+20 seconds');
+            if ($rejected > 0) {
+                // Con 20 s ya pasados desde el latido, en otra pestaña.
+                try {
+                    $this->stream('¿Otra pregunta?');
+                    self::fail('La primera sigue viva.');
+                } catch (AnswerInProgress) {
+                }
+            }
+            ++$rejected;
+        }
+
+        self::assertSame(8, $rejected);
+        self::assertSame(['completed' => 'Cuesta 520 euros al mes [1].'], $this->storedAnswers());
+    }
+
     // Fallos
 
     #[DataProvider('modelFailures')]
@@ -462,14 +494,14 @@ final class ChatOrchestratorTest extends ChatTestCase
         $dead = $this->stream();
         $dead->current();
 
-        self::mockTime('+11 minutes');
+        self::mockTime('+50 seconds');
         try {
             $this->stream();
             self::fail('Aún puede estar viva.');
         } catch (AnswerInProgress) {
         }
 
-        self::mockTime('+2 minutes');
+        self::mockTime('+11 seconds');
         $this->exchange();
         self::assertSame(['completed' => 1, 'failed' => 1], $this->connection->fetchAllKeyValue("SELECT status, count(*) FROM chat_messages WHERE role = 'assistant' GROUP BY status ORDER BY status"));
 
@@ -480,6 +512,27 @@ final class ChatOrchestratorTest extends ChatTestCase
         }
         self::assertInstanceOf(AnswerDiscarded::class, $last ?? null);
         self::assertSame(1, $this->fetchInt("SELECT count(*) FROM chat_messages WHERE status = 'failed'"));
+    }
+
+    /**
+     * Lo que se ejecuta al morir PHP; AbandonedAnswerCloserTest prueba que
+     * llega a ejecutarse.
+     */
+    public function testAnswerClosedAfterAFatalErrorStopsBlockingAtOnce(): void
+    {
+        $this->indexFee();
+        $dead = $this->stream();
+        $started = $dead->current();
+        self::assertInstanceOf(AnswerStarted::class, $started);
+
+        $closer = new AbandonedAnswerCloser($this->connection, new NullLogger());
+        $closer->watch($started->answerId);
+        $closer->closeAbandoned();
+
+        self::assertSame(['failed' => ''], $this->storedAnswers());
+        $this->exchange();
+        self::assertSame(1, $this->fetchInt("SELECT count(*) FROM chat_messages WHERE role = 'assistant' AND status = 'completed'"));
+        unset($dead);
     }
 
     public function testDeletingTheConversationWhileAnsweringDiscardsTheAnswer(): void

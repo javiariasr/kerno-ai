@@ -616,6 +616,10 @@ El chat registra cuatro acciones en `audit_logs`: `KNOWLEDGE_QUERIED`, `KNOWLEDG
 | El modelo de chat no responde | Las fuentes encontradas, con un aviso de que no se ha podido redactar la respuesta |
 | El usuario pulsa «Detener generación» o cierra la pestaña | Ollama deja de generar en segundos y se guarda el texto recibido como respuesta interrumpida |
 | Ya hay otra respuesta en curso | Un aviso para esperar (HTTP 409) |
+| PHP termina por un error fatal a mitad de una respuesta | Se pierde la conexión, pero la respuesta se cierra como fallida en el acto y se puede reintentar |
+| El servidor se apaga o se mata el proceso | La respuesta queda sin latidos y, al cabo de un minuto, la siguiente pregunta la cierra |
+
+Una respuesta puede tardar hasta diez minutos. El envío de preguntas tiene su propio límite de tiempo, porque PHP corta por defecto cualquier petición web a los 30 segundos.
 
 ### Límites conocidos
 

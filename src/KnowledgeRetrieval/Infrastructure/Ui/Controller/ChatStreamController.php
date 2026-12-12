@@ -8,11 +8,13 @@ use App\IdentityAccess\Application\Security\Exception\AccessDenied;
 use App\IdentityAccess\Application\Security\SecurityContext;
 use App\KnowledgeRetrieval\Application\Chat\AskQuestion;
 use App\KnowledgeRetrieval\Application\Chat\ChatOrchestrator;
+use App\KnowledgeRetrieval\Application\Chat\Stream\AnswerStarted;
 use App\KnowledgeRetrieval\Application\Chat\Stream\ChatEvent;
 use App\KnowledgeRetrieval\Domain\Completion\AbortSignal;
 use App\KnowledgeRetrieval\Domain\Conversation\Exception\AnswerInProgress;
 use App\KnowledgeRetrieval\Domain\Conversation\Exception\ConversationNotFound;
 use App\KnowledgeRetrieval\Domain\Search\Exception\InvalidSearchQuery;
+use App\KnowledgeRetrieval\Infrastructure\Ui\AbandonedAnswerCloser;
 use App\KnowledgeRetrieval\Infrastructure\Ui\ChatEventPresenter;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Target;
@@ -36,9 +38,16 @@ final readonly class ChatStreamController
     public const string CSRF_TOKEN_ID = 'chat';
     public const string CSRF_HEADER = 'X-CSRF-Token';
 
+    /**
+     * Margen para la búsqueda y para guardar la respuesta, además de lo que
+     * ChatOrchestrator deja generar. Solo se alcanza si algo se cuelga.
+     */
+    private const int MAX_SECONDS = ChatOrchestrator::MAX_GENERATION_SECONDS + 60;
+
     public function __construct(
         private ChatOrchestrator $chat,
         private ChatEventPresenter $presenter,
+        private AbandonedAnswerCloser $closer,
         private CsrfTokenManagerInterface $csrf,
         #[Target('chat_stream')]
         private RateLimiterFactoryInterface $limiter,
@@ -92,8 +101,33 @@ final readonly class ChatStreamController
         $request->getSession()->save();
 
         return new EventStreamResponse(function (EventStreamResponse $response) use ($events, $signal): void {
-            $this->send($response, $events, $signal);
+            // Por defecto, FrankenPHP corta la petición a los 30 segundos de
+            // reloj, y un modelo sin GPU tarda más en leer el prompt. En modo
+            // worker el cambio se conservaría en las peticiones siguientes.
+            $previousLimit = (int) \ini_get('max_execution_time');
+            set_time_limit(self::MAX_SECONDS);
+            try {
+                $this->send($response, $this->watched($events), $signal);
+            } finally {
+                $this->closer->release();
+                set_time_limit($previousLimit);
+            }
         });
+    }
+
+    /**
+     * @param iterable<ChatEvent> $events
+     *
+     * @return \Generator<int, ChatEvent, void, void>
+     */
+    private function watched(iterable $events): \Generator
+    {
+        foreach ($events as $event) {
+            if ($event instanceof AnswerStarted) {
+                $this->closer->watch($event->answerId);
+            }
+            yield $event;
+        }
     }
 
     /**

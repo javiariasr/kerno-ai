@@ -61,12 +61,15 @@ use App\Shared\Domain\Clock\Clock;
  */
 final readonly class ChatOrchestrator
 {
+    public const int MAX_GENERATION_SECONDS = 600;
+
     /**
-     * Una respuesta más antigua se da por muerta. Debe ser mayor que
-     * MAX_GENERATION: si no, se cerraría una que sigue viva.
+     * Una respuesta sin latidos durante este tiempo se da por muerta. Entre
+     * crearla y el primer latido está la búsqueda, que espera hasta 15 s por
+     * el embedding (OLLAMA_QUERY_EMBEDDING_TIMEOUT).
      */
-    private const string STALE_AFTER = '-12 minutes';
-    private const string MAX_GENERATION = '+10 minutes';
+    private const int STALE_AFTER_SECONDS = 60;
+    private const int HEARTBEAT_SECONDS = 10;
 
     public function __construct(
         private ConversationAccess $access,
@@ -113,7 +116,7 @@ final readonly class ChatOrchestrator
         $now = $this->clock->now();
 
         $this->conversations->lockNewAnswers($owner);
-        $this->conversations->failStaleAnswers($owner, $now->modify(self::STALE_AFTER));
+        $this->conversations->failStaleAnswers($owner, $now->modify(\sprintf('-%d seconds', self::STALE_AFTER_SECONDS)));
         if ($this->conversations->hasAnswerInProgress($owner)) {
             throw AnswerInProgress::create();
         }
@@ -190,7 +193,10 @@ final readonly class ChatOrchestrator
             }
 
             $startedAt = hrtime(true);
-            $deadline = $this->clock->now()->modify(self::MAX_GENERATION);
+            $now = $this->clock->now();
+            $this->conversations->recordHeartbeat($opened->message->id(), $now);
+            $deadline = $now->modify(\sprintf('+%d seconds', self::MAX_GENERATION_SECONDS));
+            $nextHeartbeat = $now->modify(\sprintf('+%d seconds', self::HEARTBEAT_SECONDS));
             try {
                 $stream = $this->model->stream($prompt->messages, $signal);
                 foreach ($stream as $text) {
@@ -198,8 +204,13 @@ final readonly class ChatOrchestrator
                     $text = str_replace("\0", '', $text);
                     $raw .= $text;
                     yield '' === $text ? new Heartbeat() : new AnswerText($text);
-                    if ($this->clock->now() >= $deadline) {
+                    $now = $this->clock->now();
+                    if ($now >= $deadline) {
                         $signal->abort();
+                    }
+                    if ($now >= $nextHeartbeat) {
+                        $this->conversations->recordHeartbeat($opened->message->id(), $now);
+                        $nextHeartbeat = $now->modify(\sprintf('+%d seconds', self::HEARTBEAT_SECONDS));
                     }
                 }
                 $metrics = $stream->getReturn();

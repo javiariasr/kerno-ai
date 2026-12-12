@@ -76,10 +76,20 @@ final readonly class DoctrineConversationRepository implements ConversationRepos
             <<<'SQL'
                 UPDATE chat_messages m SET status = 'failed'
                 FROM chat_conversations c
-                WHERE c.id = m.conversation_id AND c.user_id = :owner AND m.status = 'streaming' AND m.created_at < :before
+                WHERE c.id = m.conversation_id AND c.user_id = :owner AND m.status = 'streaming'
+                  AND COALESCE(m.heartbeat_at, m.created_at) < :before
                 SQL,
             ['owner' => $owner->value, 'before' => $before],
             ['before' => Types::DATETIMETZ_IMMUTABLE],
+        );
+    }
+
+    public function recordHeartbeat(MessageId $id, \DateTimeImmutable $at): void
+    {
+        $this->entityManager->getConnection()->executeStatement(
+            "UPDATE chat_messages SET heartbeat_at = :at WHERE id = :id AND status = 'streaming'",
+            ['id' => $id->value, 'at' => $at],
+            ['at' => Types::DATETIMETZ_IMMUTABLE],
         );
     }
 

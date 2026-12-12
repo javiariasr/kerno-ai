@@ -18,6 +18,9 @@ final class FakeChatCompletionStream implements ChatCompletionStream
     /** @var list<non-empty-list<PromptMessage>> */
     public array $prompts = [];
 
+    /** @var (\Closure(): void)|null se llama al empezar a generar */
+    public ?\Closure $onStream = null;
+
     /** @var list<string|\Throwable> */
     private array $pieces = [];
     private bool $isTruncated = false;
@@ -40,6 +43,7 @@ final class FakeChatCompletionStream implements ChatCompletionStream
     public function stream(array $messages, AbortSignal $signal): \Generator
     {
         $this->prompts[] = $messages;
+        ($this->onStream ?? static fn () => null)();
         foreach ($this->pieces as $piece) {
             if ($piece instanceof \Throwable) {
                 throw $piece;

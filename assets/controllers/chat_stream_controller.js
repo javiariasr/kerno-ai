@@ -2,8 +2,9 @@ import { Controller } from '@hotwired/stimulus';
 import { getComponent } from '@symfony/ux-live-component';
 
 const STOPPED_LABEL = 'Generación detenida';
-// Tras detener una respuesta, el servidor tarda hasta un latido (1 s) en
-// enterarse; hasta entonces responde 409 a la siguiente pregunta.
+const CONNECTION_LOST = 'Se ha perdido la conexión con el servidor.';
+// Tras detener una respuesta o perder la conexión, el servidor tarda hasta un
+// latido (1 s) en enterarse; hasta entonces responde 409 a la siguiente.
 const STOP_GRACE_MS = 5000;
 
 /*
@@ -91,7 +92,7 @@ export default class extends Controller {
             if (abortController.signal.aborted) {
                 this.setStatus(answer, STOPPED_LABEL);
             } else {
-                this.showError(answer, 'Se ha perdido la conexión con el servidor.');
+                this.showConnectionLost(answer);
             }
         } finally {
             this.abortController = null;
@@ -141,7 +142,7 @@ export default class extends Controller {
             }
         }
         if (!isFinished) {
-            this.showError(answer, 'Se ha perdido la conexión con el servidor.');
+            this.showConnectionLost(answer);
         }
     }
 
@@ -203,6 +204,11 @@ export default class extends Controller {
             sidebar.set('currentId', id);
             sidebar.render();
         }
+    }
+
+    showConnectionLost(answer) {
+        this.stoppedAt = Date.now();
+        this.showError(answer, CONNECTION_LOST);
     }
 
     /* Conserva las fuentes y el texto que ya hubiera. */
